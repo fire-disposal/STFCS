@@ -58,7 +58,7 @@ const PANEL_DEFS: PanelDef[] = [
 
 /** 画布内边距；面板距舰船的横向间距 */
 const EDGE = 12;
-const SHIP_GAP = 150;
+const SHIP_GAP = 120;
 
 const RAIL_BTN = 36;
 const RAIL_GAP = 3;
@@ -142,11 +142,26 @@ export const CombatHud: React.FC = () => {
 		shield: 260,
 	};
 
-	/** 固定偏移：面板永远放在舰船右侧，不因画布边缘换边 */
-	const defaultOffsetFor = useCallback((panelId: PanelId): Point => ({
-		x: panelWidth / 2 + SHIP_GAP,
-		y: DEFAULT_Y[panelId],
-	}), [panelWidth]);
+	/**
+	 * 仅用于首次打开：选一次左右侧并保证首屏可见，结果写入 offsets。
+	 * 之后不再跟随画布边缘重算，面板保持地图坐标语义。
+	 */
+	const initialOffsetFor = useCallback((shipId: string, panelId: PanelId): Point => {
+		const token = tokens[shipId];
+		const point = token ? toScreen(token) : null;
+		if (!point) return { x: panelWidth / 2 + SHIP_GAP, y: DEFAULT_Y[panelId] };
+		const gap = SHIP_GAP;
+		let x = panelWidth / 2 + gap;
+		if (point.x + panelWidth + gap > size.width - EDGE) x = -(panelWidth / 2 + gap);
+		const minX = EDGE + panelWidth / 2 - point.x;
+		const maxX = size.width - EDGE - panelWidth / 2 - point.x;
+		x = maxX >= minX ? clamp(x, minX, maxX) : 0;
+		let y = DEFAULT_Y[panelId];
+		const minY = EDGE + panelHeight / 2 - point.y;
+		const maxY = size.height - EDGE - panelHeight / 2 - point.y;
+		y = maxY >= minY ? clamp(y, minY, maxY) : 0;
+		return { x, y };
+	}, [panelHeight, panelWidth, size.height, size.width, toScreen, tokens]);
 
 	const layouts = useMemo(() => {
 		const result: PanelLayout[] = [];
@@ -158,7 +173,7 @@ export const CombatHud: React.FC = () => {
 			if (!token || !def) continue;
 			const shipPoint = toScreen(token);
 			if (!shipPoint) continue;
-			const offset = offsets[key] ?? defaultOffsetFor(panelId);
+			const offset = offsets[key] ?? { x: panelWidth / 2 + SHIP_GAP, y: DEFAULT_Y[panelId] };
 			const center = { x: shipPoint.x + offset.x, y: shipPoint.y + offset.y };
 			result.push({
 				key,
@@ -179,7 +194,7 @@ export const CombatHud: React.FC = () => {
 			});
 		}
 		return result;
-	}, [defaultOffsetFor, offsets, panelWidth, panels, selectedShipId, toScreen, tokens]);
+	}, [offsets, panelHeight, panelWidth, panels, selectedShipId, toScreen, tokens]);
 
 	// 面板关闭后焦点若落回 body，交还给对应图标按钮
 	useEffect(() => {
@@ -214,6 +229,9 @@ export const CombatHud: React.FC = () => {
 		const key = panelKey(shipId, panelId);
 		zRef.current += 1;
 		const z = zRef.current;
+		if (!panels[key]) {
+			setOffsets((prev) => prev[key] ? prev : { ...prev, [key]: initialOffsetFor(shipId, panelId) });
+		}
 		setPanels((prev) => {
 			if (prev[key]) {
 				const next = { ...prev };
@@ -222,7 +240,7 @@ export const CombatHud: React.FC = () => {
 			}
 			return { ...prev, [key]: { z } };
 		});
-	}, [selectShip]);
+	}, [initialOffsetFor, panels, selectShip]);
 
 	const selectedPanelSet = useMemo(() => {
 		const ids = new Set<PanelId>();
