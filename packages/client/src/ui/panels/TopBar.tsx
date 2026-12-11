@@ -32,7 +32,7 @@ import {
 import "./top-bar.css";
 
 /** 顶栏展开断点，与 top-bar.css 的媒体查询保持一致 */
-export const TOP_BAR_WIDE_QUERY = "(min-width: 1280px)";
+export const TOP_BAR_WIDE_QUERY = "(min-width: 1100px)";
 
 interface TopBarProps {
 	onSettings: () => void;
@@ -185,7 +185,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 							aria-label={`玩家与邀请，${connectedCount} 人在线`}
 						>
 							<Users size={16} aria-hidden />
-							玩家
 							<span className="top-bar__badge">{connectedCount}</span>
 						</button>
 						<button
@@ -196,11 +195,9 @@ export const TopBar: React.FC<TopBarProps> = ({
 							aria-label="快捷键"
 						>
 							<CircleHelp size={16} aria-hidden />
-							帮助
 						</button>
 						<button type="button" className="top-bar__action-btn" onClick={onSettings} title="设置" aria-label="设置">
 							<Settings size={16} aria-hidden />
-							设置
 						</button>
 						<button
 							type="button"
@@ -210,7 +207,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 							aria-label="离开房间"
 						>
 							<LogOut size={16} aria-hidden />
-							离开
 						</button>
 					</>
 				) : (
@@ -218,7 +214,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 						<DropdownMenu.Trigger>
 							<button type="button" className="top-bar__action-btn" title="更多操作" aria-label="更多操作">
 								<MoreHorizontal size={16} aria-hidden />
-								<span className="top-bar__btn-label">更多</span>
 								<span className="top-bar__badge">{connectedCount}</span>
 							</button>
 						</DropdownMenu.Trigger>

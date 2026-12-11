@@ -6,7 +6,7 @@
  */
 
 import React, { useCallback, useMemo, useState } from "react";
-import { Anchor, Zap, AlertTriangle, Edit2, Check, X, Copy, Wind, Info } from "lucide-react";
+import { AlertTriangle, Edit2, Check, X, Copy, Wind, Info } from "lucide-react";
 import { getFactionColor } from "@/utils/factionColor";
 import { Badge, Box, Flex, IconButton, Text, TextField, Tooltip } from "@radix-ui/themes";
 import { useSelectedShip } from "@/hooks/useSelectedShip";
@@ -134,7 +134,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipId }) => {
 			<Box className="si-empty" role="status">
 				<Info size={22} style={{ color: "#4a9eff" }} />
 				<Text className="si-empty__title">未选择舰船</Text>
-				<Text className="si-empty__hint">在战术图上点击一艘舰船，这里会显示船体、辐能与护甲</Text>
+				<Text className="si-empty__hint">在战术图上选择舰船即可查看</Text>
 			</Box>
 		);
 	}
@@ -211,7 +211,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipId }) => {
 								</span>
 							)}
 							{!destroyed && !overloaded && !venting && !shieldActive && (
-								<span className="si-hint">护盾关闭，武器可用</span>
+								<span className="si-hint">护盾关闭</span>
 							)}
 						</Box>
 						<Text className="si-hint">
@@ -226,7 +226,6 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipId }) => {
 			{/* 船体 */}
 			<Box className="si-cell">
 				<Box className="si-cell__head">
-					<Anchor size={12} style={{ color: "#2ecc71" }} />
 					<Text size="1" weight="bold">船体</Text>
 					{hullTone && (
 						<Badge size="1" color={hullTone === "danger" ? "red" : "amber"} variant="soft" style={{ marginLeft: "auto" }}>
@@ -247,7 +246,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipId }) => {
 							<Box className={`si-bar__fill ${hullFill}`} style={{ width: `${hullPct}%` }} />
 						</Box>
 						<Text className="si-block__sub">
-							{destroyed ? "船体归零，舰船损毁" : hullTone === "danger" ? `仅剩 ${hull}，再受击可能摧毁` : `距摧毁 ${hull}`}
+							{destroyed ? "船体归零" : hullTone === "danger" ? `仅剩 ${hull}` : `距摧毁 ${hull}`}
 						</Text>
 					</Box>
 				</Box>
@@ -256,13 +255,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipId }) => {
 			{/* 辐能 */}
 			<Box className="si-cell">
 				<Box className="si-cell__head">
-					<Zap size={12} style={{ color: overloaded ? "#e74c3c" : "#ffaa00" }} />
 					<Text size="1" weight="bold">辐能</Text>
-					{overloaded && (
-						<Badge size="1" color="red" style={{ marginLeft: "auto" }}>
-							<AlertTriangle size={9} /> 过载
-						</Badge>
-					)}
 				</Box>
 				<Box className="si-cell__body">
 					<Box className="si-block">
@@ -292,8 +285,8 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipId }) => {
 						</Box>
 						<Text className="si-block__sub">
 							{overloaded
-								? "过载：护盾强制关闭，下次重置前不再开启"
-								: `辐散 ${fluxDiss}/回合肥${fluxHard > 0 ? "，硬辐能仅护盾关闭时散失" : ""}`}
+								? "过载：护盾强制关闭"
+								: `辐散 ${fluxDiss}/回合`}
 						</Text>
 					</Box>
 				</Box>

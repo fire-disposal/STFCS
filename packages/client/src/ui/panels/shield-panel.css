@@ -1,9 +1,12 @@
 /**
  * 护盾面板：开关 | 朝向 | 辐能 | 承伤上限
  *
- * 浮动面板固定 560x340，排版按容器查询（容器名 shield-panel）：
- * - 560 宽：2x2 分区，罗盘与朝向输入不挤压
- * - 窄于 480：单列，面板纵向滚动
+ * 560x340 本机面板（主体约 544x296）按容器（shield-panel）分两级：
+ * - 高 ≥ 380：2x2 分区，行高按内容
+ * - 高 < 380（本机面板）：两列，左列 开关 + 朝向，右列 辐能 + 承伤；
+ *   列内内容超出只有「承伤列表」自身滚动，面板不整体滚动
+ * - 宽 < 480：单列，面板纵向滚动
+ * 密度与 ship-info / movement / weapon 一致：头 22px、字号 11/10、内边距 4px。
  */
 
 .sp-panel {
@@ -38,7 +41,7 @@
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-	padding: 0 8px 6px;
+	padding: 0 6px 4px;
 	background: rgba(10, 25, 50, 0.5);
 	border: 1px solid rgba(74, 158, 255, 0.18);
 	border-radius: 3px;
@@ -49,8 +52,8 @@
 	align-items: center;
 	gap: 4px;
 	height: var(--sp-head-h);
-	margin: 0 -8px 4px;
-	padding: 0 6px 0 8px;
+	margin: 0 -6px 4px;
+	padding: 0 6px;
 	color: #cfe8ff;
 	font-size: 11px;
 	font-weight: 700;
@@ -71,7 +74,7 @@
 .sp-cell__body {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 3px;
 	min-width: 0;
 	min-height: 0;
 }
@@ -84,8 +87,8 @@
 .mp-shield-power {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	padding: 6px 8px;
+	gap: 6px;
+	padding: 4px 6px;
 	border-radius: 4px;
 	border: 1px solid rgba(74, 158, 255, 0.3);
 	background: rgba(20, 35, 60, 0.6);
@@ -124,12 +127,14 @@
 }
 
 .mp-shield-power__state strong {
-	font-size: 13px;
+	font-size: 12px;
+	line-height: 16px;
 	letter-spacing: 0.5px;
 }
 
 .mp-shield-power__state span {
-	font-size: 11px;
+	font-size: 10px;
+	line-height: 13px;
 	color: #6b8aaa;
 	white-space: nowrap;
 	overflow: hidden;
@@ -144,7 +149,7 @@
 	display: flex;
 	align-items: flex-start;
 	gap: 4px;
-	font-size: 11px;
+	font-size: 10px;
 	line-height: 1.3;
 	color: #f1c40f;
 }
@@ -153,14 +158,14 @@
 .sp-dir {
 	display: flex;
 	align-items: flex-start;
-	gap: 8px;
+	gap: 6px;
 	min-width: 0;
 }
 
 .mp-compass {
 	position: relative;
-	width: 96px;
-	height: 96px;
+	width: 84px;
+	height: 84px;
 	flex-shrink: 0;
 	border-radius: 50%;
 	background: radial-gradient(circle, rgba(10, 25, 50, 0.9) 0%, rgba(6, 16, 32, 0.95) 100%);
@@ -220,7 +225,7 @@
 .mp-dir-controls {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 3px;
 	flex: 1;
 	min-width: 0;
 }
@@ -234,7 +239,7 @@
 
 .mp-dir-readout strong {
 	font-family: "Fira Code", "Consolas", monospace;
-	font-size: 16px;
+	font-size: 14px;
 	line-height: 1;
 	color: #e6f2ff;
 }
@@ -259,7 +264,13 @@
 .mp-step-btns .rt-Button {
 	flex: 1 1 0;
 	min-width: 0;
-	padding-inline: 2px;
+	height: 20px;
+	padding-inline: 0;
+	font-size: 10px;
+}
+
+.sp-cell--dir .mp-input-row .rt-Button {
+	height: 22px;
 }
 
 .mp-input-row {
@@ -270,7 +281,7 @@
 }
 
 .mp-hint {
-	font-size: 11px;
+	font-size: 10px;
 	color: #6b8aaa;
 	line-height: 1.3;
 }
@@ -283,11 +294,11 @@
 	display: flex;
 	align-items: flex-start;
 	gap: 4px;
-	padding: 4px 6px;
-	border-radius: 4px;
+	padding: 3px 5px;
+	border-radius: 3px;
 	background: rgba(241, 196, 15, 0.1);
 	border: 1px solid rgba(241, 196, 15, 0.3);
-	font-size: 11px;
+	font-size: 10px;
 	line-height: 1.3;
 	color: #f1c40f;
 }
@@ -302,7 +313,7 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	font-size: 11px;
+	font-size: 10px;
 	line-height: 1.3;
 	color: #2ecc71;
 }
@@ -315,13 +326,13 @@
 .mp-flux {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 3px;
 	min-width: 0;
 }
 
 .mp-flux__track {
 	position: relative;
-	height: 10px;
+	height: 8px;
 	border-radius: 2px;
 	background: rgba(43, 66, 97, 0.5);
 	overflow: hidden;
@@ -365,7 +376,7 @@
 
 .mp-legend {
 	display: flex;
-	gap: 8px;
+	gap: 6px;
 	flex-wrap: wrap;
 	font-size: 10px;
 	color: #6b8aaa;
@@ -391,7 +402,7 @@
 .mp-stat {
 	display: flex;
 	justify-content: space-between;
-	gap: 6px;
+	gap: 4px;
 	border-bottom: 1px dotted rgba(43, 66, 97, 0.6);
 	padding-bottom: 1px;
 }
@@ -409,24 +420,31 @@
 .mp-dmg-input {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 	font-size: 11px;
 	color: #8ba4c7;
 }
 
 .mp-dmg-list {
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	column-gap: 8px;
 	min-width: 0;
+	min-height: 0;
+	flex: 1;
+	overflow-y: auto;
+	overflow-x: hidden;
+	scrollbar-width: thin;
 }
 
 .mp-dmg-row {
 	display: grid;
-	grid-template-columns: 8px auto 1fr auto;
+	grid-template-columns: 6px auto 1fr auto;
 	align-items: center;
-	gap: 6px;
-	font-size: 11px;
-	padding: 2px 0;
+	gap: 4px;
+	font-size: 10px;
+	line-height: 15px;
+	padding: 0;
 	border-bottom: 1px dotted rgba(43, 66, 97, 0.6);
 	font-variant-numeric: tabular-nums;
 }
@@ -438,7 +456,7 @@
 }
 
 .mp-dmg-row__hits {
-	min-width: 32px;
+	min-width: 26px;
 	text-align: right;
 	font-weight: 700;
 }
@@ -482,13 +500,28 @@
 	.sp-panel {
 		grid-template-columns: minmax(0, 1fr);
 	}
+}
 
-	.mp-compass {
-		width: 88px;
-		height: 88px;
+/* 本机面板高度（约 296px）：两列两行，列头即分区标题 */
+@container shield-panel (max-height: 379px) {
+	.sp-panel {
+		grid-template-rows: auto minmax(0, 1fr);
+		align-content: stretch;
 	}
 
-	.mp-step-btns .rt-Button {
-		flex: 1 1 auto;
+	.sp-cell--power,
+	.sp-cell--dir,
+	.sp-cell--flux {
+		min-height: 0;
+	}
+
+	.sp-cell--dir .sp-cell__body,
+	.sp-cell--dmg .sp-cell__body {
+		min-height: 0;
+	}
+
+	.sp-dir {
+		flex: 1;
+		min-height: 0;
 	}
 }

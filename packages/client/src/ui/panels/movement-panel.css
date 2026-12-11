@@ -1,24 +1,29 @@
 /**
  * 移动面板：阶段轨道 | 方向与距离 | 指令
  * 列结构复用 battle-panel-row.css 的 .battle-col，这里只加本面板专用部件。
- * 宽布局（≥820px）：三列并排；窄布局（浮层 560×340）：阶段置顶，
- * 「方向与数值」与「指令」两列在下，列内各自纵向滚动。
+ * 宽布局（>820px）：三列并排；浮层（280–560×340）：阶段置顶，下方两列，
+ * 左列方向与数值、右列指令各自内部滚动。
+ * 密度与 ship-info / shield / weapon 面板统一：列头 22px、字号 11/10、
+ * 内容边距 4px、操作按钮 24px。
  */
 
 /* ====== 阶段轨道 ====== */
 .mp-phases {
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
 	gap: 4px;
+	min-width: 0;
 }
 
 .mp-phase {
 	display: grid;
-	grid-template-columns: 18px minmax(0, 1fr) auto;
+	grid-template-columns: auto minmax(0, 1fr) auto;
 	align-items: center;
-	gap: 6px;
-	padding: 3px 6px;
-	border-radius: 4px;
+	gap: 4px;
+	flex: 1;
+	min-width: 0;
+	padding: 2px 4px;
+	border-radius: 3px;
 	border: 1px solid transparent;
 	background: rgba(10, 25, 50, 0.35);
 	transition: border-color 0.15s, background 0.15s;
@@ -55,8 +60,8 @@
 	display: flex;
 	justify-content: space-between;
 	align-items: baseline;
-	gap: 6px;
-	font-size: 11px;
+	gap: 4px;
+	font-size: 10px;
 }
 
 .mp-phase__label {
@@ -71,9 +76,11 @@
 }
 
 .mp-phase__value {
+	font-size: 10px;
 	font-variant-numeric: tabular-nums;
 	color: #8ba4c7;
 	flex-shrink: 0;
+	white-space: nowrap;
 }
 
 .mp-phase--active .mp-phase__value {
@@ -82,6 +89,7 @@
 }
 
 .mp-phase__lock {
+	display: inline-flex;
 	color: #f1c40f;
 }
 
@@ -89,22 +97,32 @@
 .mp-budget {
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
-	padding: 4px 6px;
+	gap: 2px;
+	padding: 2px 4px;
+	min-width: 0;
 }
 
 .mp-budget__head {
 	display: flex;
 	justify-content: space-between;
 	align-items: baseline;
-	font-size: 11px;
+	gap: 4px;
+	font-size: 10px;
 	color: #8ba4c7;
+	min-width: 0;
+}
+
+.mp-budget__head > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .mp-budget__head strong {
-	font-size: 13px;
+	font-size: 12px;
 	color: #e6f2ff;
 	font-variant-numeric: tabular-nums;
+	font-family: "Fira Code", "Consolas", monospace;
 }
 
 .mp-budget__track {
@@ -132,33 +150,25 @@
 /* ====== 方向盘 ====== */
 .mp-dial-row {
 	display: flex;
-	gap: 8px;
-	align-items: stretch;
-	min-height: 0;
+	gap: 6px;
+	align-items: flex-start;
+	min-width: 0;
 }
 
 .mp-dial {
 	display: grid;
-	grid-template-columns: repeat(3, 32px);
-	grid-template-rows: repeat(3, 28px);
+	grid-template-columns: repeat(4, 30px);
+	grid-template-rows: 26px;
 	gap: 2px;
 	flex-shrink: 0;
-}
-
-.mp-dial__center {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	grid-column: 2;
-	grid-row: 2;
 }
 
 .mp-dial__btn {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 32px;
-	height: 28px;
+	width: 100%;
+	height: 100%;
 	padding: 0;
 	border-radius: 4px;
 	border: 1px solid rgba(74, 158, 255, 0.25);
@@ -215,7 +225,7 @@
 .mp-input-col {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 3px;
 	flex: 1;
 	min-width: 0;
 }
@@ -224,19 +234,21 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
+	min-width: 0;
 }
 
 .mp-input {
-	width: 56px;
+	width: 52px;
 	flex-shrink: 0;
 	text-align: center;
 	font-size: 12px;
+	font-family: "Fira Code", "Consolas", monospace;
 	font-variant-numeric: tabular-nums;
 	color: #e6f2ff;
 	background: rgba(4, 12, 24, 0.8);
 	border: 1px solid rgba(43, 66, 97, 0.8);
 	border-radius: 4px;
-	padding: 3px 4px;
+	padding: 2px 4px;
 }
 
 .mp-input:focus-visible {
@@ -258,6 +270,7 @@
 .mp-slider {
 	flex: 1;
 	min-width: 40px;
+	width: 100%;
 	accent-color: #4a9eff;
 	cursor: pointer;
 }
@@ -268,7 +281,7 @@
 }
 
 .mp-hint {
-	font-size: 11px;
+	font-size: 10px;
 	color: #6b8aaa;
 	line-height: 1.3;
 }
@@ -321,11 +334,11 @@
 	display: flex;
 	align-items: flex-start;
 	gap: 4px;
-	padding: 4px 6px;
-	border-radius: 4px;
+	padding: 3px 5px;
+	border-radius: 3px;
 	background: rgba(241, 196, 15, 0.1);
 	border: 1px solid rgba(241, 196, 15, 0.3);
-	font-size: 11px;
+	font-size: 10px;
 	line-height: 1.3;
 	color: #f1c40f;
 }
@@ -340,7 +353,7 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	font-size: 11px;
+	font-size: 10px;
 	line-height: 1.3;
 	color: #2ecc71;
 }
@@ -352,9 +365,9 @@
 .mp-done {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
-	padding: 6px 8px;
-	border-radius: 4px;
+	gap: 2px;
+	padding: 4px 6px;
+	border-radius: 3px;
 	background: rgba(10, 25, 50, 0.5);
 	border: 1px solid rgba(46, 204, 113, 0.25);
 }
@@ -368,7 +381,7 @@
 	height: 100%;
 	min-width: 0;
 	color: #6b8aaa;
-	font-size: 12px;
+	font-size: 11px;
 	text-align: center;
 }
 
@@ -391,11 +404,11 @@
 	container-type: inline-size;
 }
 
-/* ====== 窄容器（浮层面板，≤820px 宽）：阶段置顶 + 双列 ====== */
-@container (max-width: 820px) {
+/* ====== 浮层（≤820px 宽）：阶段置顶 + 双列 ====== */
+@container (max-height: 360px) {
 	.mp-panel {
 		display: grid !important;
-		grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
 		grid-template-rows: auto minmax(0, 1fr);
 		grid-template-areas:
 			"phases phases"
@@ -406,6 +419,7 @@
 		background: transparent;
 		border: none;
 		align-items: stretch;
+		overflow: hidden;
 	}
 
 	.mp-col--phases {
@@ -424,126 +438,66 @@
 		display: none;
 	}
 
-	/* 阶段：三个阶段并排，预算数值与阶段名同一行 */
-	.mp-col--phases > .battle-col__header {
+	/* 列头统一 22px、无底色，和 ship-info / shield 的分区头同密度 */
+	.mp-panel .battle-col__header {
 		min-height: 22px;
 		padding: 0 6px;
+		font-size: 11px;
 	}
 
-	.mp-panel .mp-col--phases > .battle-col__content {
+	.mp-panel .mp-col > .battle-col__content {
 		padding: 4px !important;
-		overflow: hidden;
+		gap: 3px;
+		overflow-y: auto;
+		overflow-x: hidden;
 	}
 
 	.mp-panel .mp-phases {
 		flex-direction: row !important;
-		gap: 4px;
+		gap: 3px;
 	}
 
 	.mp-panel .mp-phase {
 		flex: 1;
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		gap: 4px;
 		padding: 2px 4px;
-	}
-
-	.mp-panel .mp-phase__line {
-		gap: 4px;
-		font-size: 10px;
-	}
-
-	.mp-panel .mp-phase__label {
-		display: none;
-	}
-
-	.mp-panel .mp-phase__value {
-		font-size: 10px;
-	}
-
-	/* 方向与数值：方向盘与输入并排，预算条贴底 */
-	.mp-col--input > .battle-col__header,
-	.mp-col--actions > .battle-col__header {
-		min-height: 22px;
-		padding: 0 6px;
-	}
-
-	.mp-panel .mp-col--input > .battle-col__content,
-	.mp-panel .mp-col--actions > .battle-col__content {
-		padding: 4px !important;
-	}
-
-	.mp-panel .mp-dial__btn {
-		width: 100%;
-		height: 100%;
-	}
-
-	/* 窄容器：十字方向盘换成单行四键（前后左右），选中态即方向 */
-	.mp-panel .mp-dial__compact {
-		display: none;
-	}
-
-	.mp-panel .mp-dial {
-		grid-template-columns: repeat(4, 30px);
-		grid-template-rows: 26px;
-		gap: 2px;
-		flex-shrink: 0;
-	}
-
-	.mp-panel .mp-dial > :not(.mp-dial__compact) {
-		display: none;
-	}
-
-	.mp-panel .mp-dial__compact {
-		display: block;
-		grid-row: 1 !important;
-	}
-
-	.mp-panel .mp-long {
-		display: none;
-	}
-
-	.mp-panel .mp-dial-row {
-		gap: 6px;
-	}
-
-	.mp-panel .mp-input {
-		width: 48px;
-	}
-
-	.mp-panel .mp-source__arrow {
-		display: none;
-	}
-
-	/* 指令：按钮在上，提示/回执贴底，按钮列自身可滚动 */
-	.mp-panel .mp-col--actions > .battle-col__content {
-		overflow-y: auto;
-	}
-
-	.mp-panel .mp-col--actions .rt-Button {
-		width: 100%;
-	}
-
-	.mp-panel .mp-actions {
-		gap: 3px;
-	}
-
-	.mp-panel .mp-gate,
-	.mp-panel .mp-flash {
-		font-size: 10px;
-		line-height: 1.25;
 	}
 
 	.mp-panel .mp-budget {
-		padding: 2px 4px;
-		gap: 2px;
+		padding: 0;
+	}
+
+	/* 指令：执行按钮置顶，跳过与回执在下 */
+	.mp-panel .mp-col--actions .rt-Button {
+		width: 100%;
+		min-height: 24px;
+	}
+
+	/* 执行按钮保持 28px 主操作高度 */
+	.mp-panel .mp-col--actions .mp-actions__main > .rt-Button:first-of-type {
+		min-height: 28px;
 	}
 
 	.mp-panel .mp-budget__head strong {
 		font-size: 12px;
 	}
+
+	/* 浮层高度约 296px：两列列头隐藏，主区不互相挤压 */
+	.mp-panel .mp-col--input > .battle-col__header,
+	.mp-panel .mp-col--actions > .battle-col__header {
+		display: none;
+	}
+
+	.mp-panel .mp-phase__body {
+		gap: 1px;
+	}
+
+	.mp-panel .mp-input {
+		width: 48px;
+		padding: 1px 3px;
+	}
 }
 
-/* 单列后阶段行仍放得下时无须再压；极窄容器改为纵向堆叠 */
+/* 极窄容器改为纵向堆叠 */
 @container (max-width: 380px) {
 	.mp-panel {
 		grid-template-columns: minmax(0, 1fr);
@@ -553,4 +507,33 @@
 			"actions";
 		grid-template-rows: auto minmax(0, 1fr) auto;
 	}
+}
+
+/* 船体朝向小块：单行四键右侧的姿态提示 */
+.mp-heading {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 24px;
+	flex-shrink: 0;
+	border-radius: 4px;
+	background: rgba(10, 25, 50, 0.6);
+	border: 1px solid rgba(74, 158, 255, 0.15);
+}
+
+/* 距离行：输入 / 单位 / 滑块 / 已选方向，单行不换行 */
+.mp-input-row .mp-slider {
+	flex: 1;
+	min-width: 32px;
+}
+
+.mp-dir-label {
+	flex-shrink: 0;
+	max-width: 56px;
+	font-size: 10px;
+	color: #6b8aaa;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }

@@ -1,9 +1,10 @@
 /**
  * 舰船信息：身份与状态 | 船体 | 辐能 | 护甲 | 位置
  *
- * 浮动面板固定 560x340，排版按容器查询（容器名 ship-panel）：
- * - 560 宽：身份跨两列，船体/辐能/护甲/位置排 2x2；340 高内不滚动
+ * 560x340 本机面板（主体约 544x296）按容器（ship-panel）分两级：
+ * - 默认：身份跨两列，船体/辐能/护甲/位置 2x2，296 高内不滚动
  * - 窄于 480：全部单列，面板纵向滚动
+ * 密度与 movement / weapon / shield 一致：头 22px、字号 11/10、块间距 6px。
  */
 
 .si-panel {
@@ -39,7 +40,8 @@
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-	padding: 0 8px 6px;
+	min-height: 0;
+	padding: 0 6px 4px;
 	background: rgba(10, 25, 50, 0.5);
 	border: 1px solid rgba(74, 158, 255, 0.18);
 	border-radius: 3px;
@@ -87,8 +89,8 @@
 	align-items: center;
 	gap: 4px;
 	height: var(--si-head-h);
-	margin: 0 -8px 4px;
-	padding: 0 6px 0 8px;
+	margin: 0 -6px 4px;
+	padding: 0 6px;
 	color: #cfe8ff;
 	font-size: 11px;
 	font-weight: 700;
@@ -129,7 +131,8 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	color: #e6f2ff;
-	font-size: 13px;
+	font-size: 12px;
+	line-height: 18px;
 }
 
 .si-id__dot {
@@ -142,8 +145,9 @@
 .si-id__meta {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 2px 10px;
-	font-size: 11px;
+	gap: 0 10px;
+	font-size: 10px;
+	line-height: 14px;
 	color: #6b8aaa;
 }
 
@@ -205,7 +209,7 @@
 .si-block {
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
+	gap: 2px;
 	width: 100%;
 	min-width: 0;
 }
@@ -219,7 +223,7 @@
 
 .si-block__value {
 	font-family: "Fira Code", "Consolas", monospace;
-	font-size: 16px;
+	font-size: 15px;
 	font-weight: 700;
 	color: #e6f2ff;
 	font-variant-numeric: tabular-nums;
@@ -242,7 +246,7 @@
 
 .si-block__sub {
 	font-size: 10px;
-	line-height: 1.35;
+	line-height: 13px;
 	color: #6b8aaa;
 	font-variant-numeric: tabular-nums;
 	overflow-wrap: anywhere;
@@ -311,14 +315,14 @@
 /* ====== 护甲六象限：3x2 简化盘面，船首朝上 ====== */
 .si-armor {
 	width: 100%;
-	max-width: 156px;
+	max-width: 132px;
 }
 
 .si-armor__hex {
 	position: relative;
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	grid-template-rows: repeat(2, 22px);
+	grid-template-rows: repeat(2, 18px);
 	gap: 2px;
 	width: 100%;
 }
@@ -374,12 +378,13 @@
 .si-details {
 	width: 100%;
 	border-top: 1px solid rgba(74, 158, 255, 0.12);
-	padding-top: 2px;
+	padding-top: 1px;
 }
 
 .si-details summary {
 	cursor: pointer;
 	font-size: 10px;
+	line-height: 14px;
 	color: #4a6a8a;
 	outline: none;
 	user-select: none;
@@ -408,9 +413,10 @@
 .si-coord {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 0;
 	width: 100%;
 	font-size: 11px;
+	line-height: 15px;
 	font-variant-numeric: tabular-nums;
 	color: #cfe8ff;
 }
@@ -426,8 +432,8 @@
 }
 
 .si-hint {
-	font-size: 11px;
-	line-height: 1.35;
+	font-size: 10px;
+	line-height: 14px;
 	color: #6b8aaa;
 }
 

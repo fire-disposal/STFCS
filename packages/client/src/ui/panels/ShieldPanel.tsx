@@ -218,7 +218,7 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true, shi
 			<Box className="sp-empty" role="status">
 				<Shield size={22} style={{ color: "#4a9eff" }} />
 				<Text className="sp-empty__title">未选择舰船</Text>
-				<Text className="sp-empty__hint">在战术图上点击一艘舰船，这里会显示护盾开关、朝向与辐能</Text>
+				<Text className="sp-empty__hint">在战术图上选择舰船即可查看</Text>
 			</Box>
 		);
 	}
@@ -228,7 +228,7 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true, shi
 			<Box className="sp-empty" role="status">
 				<Shield size={22} style={{ color: "#6b8aaa" }} />
 				<Text className="sp-empty__title">该舰船未装备护盾</Text>
-				<Text className="sp-empty__hint">攻击只会由船体与护甲结算</Text>
+				<Text className="sp-empty__hint">伤害只结算船体与护甲</Text>
 			</Box>
 		);
 	}
@@ -287,7 +287,7 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true, shi
 					) : !active && ventLock ? (
 						<Text className="mp-hint">{ventLock}</Text>
 					) : (
-						<Text className="mp-hint">开启后承受伤害，改为硬辐能{upkeep > 0 ? `，每回合维持 +${upkeep}` : ""}</Text>
+						<Text className="mp-hint">开启后伤害转为硬辐能{upkeep > 0 ? `，维持 +${upkeep}/回合` : ""}</Text>
 					)}
 
 					<Tooltip content={ventLock ?? "立即清空全部辐能，本回合护盾关闭，过载即刻解除"}>
@@ -304,7 +304,6 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true, shi
 							</Button>
 						</Box>
 					</Tooltip>
-					{ventLock && <Text className="mp-hint">{ventLock}</Text>}
 				</Box>
 			</Box>
 
@@ -447,8 +446,8 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true, shi
 							<Box className="mp-gate mp-gate--hard" role="status">
 								<AlertTriangle size={11} style={{ flexShrink: 0, marginTop: 1 }} />
 								<Box>
-									<Text size="1" style={{ color: "inherit", display: "block" }}>过载：护盾强制关闭，本回合不能再开</Text>
-									<Text size="1" style={{ color: "#ffb3b3", display: "block" }}>排散辐能可立即解除</Text>
+									<Text size="1" style={{ color: "inherit", display: "block" }}>过载：护盾已关闭</Text>
+									<Text size="1" style={{ color: "#ffb3b3", display: "block" }}>排散辐能可解除</Text>
 								</Box>
 							</Box>
 						) : active ? (
@@ -504,7 +503,7 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true, shi
 							);
 						})}
 					</Box>
-					<Text className="mp-hint">按剩余辐能 {fluxLeft} 估算，理论上限</Text>
+					<Text className="mp-hint">按余量 {fluxLeft} 估算上限</Text>
 				</Box>
 			</Box>
 		</Box>

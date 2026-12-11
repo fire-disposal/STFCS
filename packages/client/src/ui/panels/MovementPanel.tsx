@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCcw, RotateCw,
-	Check, ChevronRight, Lock, AlertTriangle, CheckCircle2, Info, MoveHorizontal,
+	Check, ChevronRight, Lock, AlertTriangle, CheckCircle2, MoveHorizontal,
 } from "lucide-react";
 import { Button, Box, Text, Badge, Flex } from "@radix-ui/themes";
 import { useGameAction } from "@/hooks/useGameAction";
 import { useUIStore } from "@/state/stores/uiStore";
 import { useSelectedShip } from "@/hooks/useSelectedShip";
-import { getShipGateReason, getShipControlReason } from "@/hooks/useShipControl";
+import { getShipGateReason } from "@/hooks/useShipControl";
 import { useGamePlayerId } from "@/state/stores/gameStore";
 import "./battle-panel-row.css";
 import "./movement-panel.css";
@@ -272,7 +272,7 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true,
 				<MoveHorizontal size={16} style={{ color: "#4a6a8a" }} />
 				<Text size="2" color="gray">未选择舰船</Text>
 				<Box className="mp-empty" style={{ height: "auto" }}>
-					<Text size="1" color="gray">在地图或舰船列表中选中一艘舰船后可规划移动</Text>
+					<Text size="1" color="gray">选中舰船后可规划移动</Text>
 				</Box>
 			</Box>
 		);
@@ -292,15 +292,13 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true,
 
 	return (
 		<Box className="battle-row mp-panel">
-			{/* 列 1：阶段与预算 */}
+			{/* 顶部：阶段轨道，三项并排 */}
 			<Box className="battle-col mp-col mp-col--phases">
 				<Box className="battle-col__header">
 					<Text size="1" weight="bold">阶段</Text>
-					<Text size="1" color="gray" style={{ marginLeft: "auto" }}>
-						航速 {maxSpeed}m 转向 {maxTurnRate}°
-					</Text>
+					<Text size="1" color="gray" style={{ marginLeft: "auto" }}>航速 {maxSpeed}m 转向 {maxTurnRate}°</Text>
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 6px" }}>
+				<Box className="battle-col__content">
 					<Box className="mp-phases">
 						{phases.map((p) => {
 							const info = PHASE_INFO[p];
@@ -314,14 +312,13 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true,
 								<Box
 									key={p}
 									className={`mp-phase ${active ? "mp-phase--active" : ""} ${passed || isDone ? "mp-phase--done" : ""}`}
+									title={info.desc}
 								>
 									<Box className="mp-phase__step">{p}</Box>
 									<Box className="mp-phase__body">
 										<Box className="mp-phase__line">
 											<Text className="mp-phase__label">{info.desc}</Text>
-											<Text className="mp-phase__value">
-												{used}/{max}{unit}
-											</Text>
+											<Text className="mp-phase__value">{used}/{max}{unit}</Text>
 										</Box>
 										<Box className="mp-budget__track" style={{ height: 4 }}>
 											<Box
@@ -335,45 +332,19 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true,
 									</Box>
 									{lock && (
 										<Text className="mp-phase__lock" title="本阶段方向已锁定" aria-label={`已锁定${lock === "FORWARD_BACKWARD" ? "前后" : "左右"}`}>
-											<Lock size={11} />
+											<Lock size={10} />
 										</Text>
 									)}
 								</Box>
 							);
 						})}
 					</Box>
-
-					{!isDone && !isTranslation && currentPhase === "B" && (
-						<Box className="mp-budget">
-							<Box className="mp-budget__head">
-								<Text size="1" color="gray">剩余转向</Text>
-								<strong style={{ color: turnRemaining === 0 ? "#ff6b6b" : undefined }}>{turnRemaining}°</strong>
-							</Box>
-							<Box className="mp-budget__track">
-								<Box className="mp-budget__used" style={{ width: `${maxTurnRate > 0 ? (turnUsed / maxTurnRate) * 100 : 0}%`, background: "#f1c40f" }} />
-								<Box
-									className="mp-budget__pending"
-									style={{
-										left: `${maxTurnRate > 0 ? (turnUsed / maxTurnRate) * 100 : 0}%`,
-										width: `${maxTurnRate > 0 ? (Math.abs(rotate) / maxTurnRate) * 100 : 0}%`,
-									}}
-								/>
-							</Box>
-						</Box>
-					)}
-
-					{isDone && (
-						<Flex align="center" gap="1" className="mp-hint">
-							<CheckCircle2 size={12} style={{ color: "#2ecc71" }} />
-							<Text size="1" color="gray">本回合移动已结束，等待结束回合</Text>
-						</Flex>
-					)}
 				</Box>
 			</Box>
 
 			<Box className="battle-divider" />
 
-			{/* 列 2：方向与数值 */}
+			{/* 方向与数值 */}
 			<Box className="battle-col mp-col mp-col--input">
 				<Box className="battle-col__header">
 					<Text size="1" weight="bold">{isDone ? "本回合完成" : PHASE_INFO[currentPhase as PhaseType].label}</Text>
@@ -382,104 +353,68 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true,
 							<Lock size={9} /> 仅{currentPhaseLock === "FORWARD_BACKWARD" ? "前后" : "左右"}
 						</Badge>
 					)}
-					{isTranslation && phaseRemaining > 0 && !currentPhaseLock && (
-						<Text size="1" color="gray" style={{ marginLeft: "auto" }}>首选方向决定锁定</Text>
-					)}
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 6px" }}>
+				<Box className="battle-col__content">
 					{isDone ? (
-						<Flex direction="column" gap="2" justify="center" style={{ flex: 1 }}>
-							<Box className="mp-done">
-								<Text size="1">平移 {phaseAUsed + phaseCUsed}m，上限 {maxSpeed * 2}m</Text>
-								<Text size="1">转向 {turnUsed}°，上限 {maxTurnRate}°</Text>
-							</Box>
+						<Box className="mp-done">
+							<Text size="1">平移 {phaseAUsed + phaseCUsed}m，上限 {maxSpeed * 2}m</Text>
+							<Text size="1">转向 {turnUsed}°，上限 {maxTurnRate}°</Text>
 							<Text size="1" color="gray">换回合后阶段与预算重置</Text>
-						</Flex>
+						</Box>
 					) : isTranslation ? (
-						<Flex direction="column" gap="6px" style={{ flex: 1, minHeight: 0 }}>
+						<>
 							<Flex className="mp-dial-row" align="center">
 								<Box className="mp-dial" role="group" aria-label="平移方向">
-									<Box gridColumn="2" gridRow="1">
-										<DialButton dir="forward" selected={direction === "forward"} disabled={!canAct || isPhaseLockedDir("forward") || phaseRemaining <= 0} locked={isPhaseLockedDir("forward")} onClick={handleDirectionSelect} />
-									</Box>
-									<Box gridColumn="1" gridRow="2">
-										<DialButton dir="left" selected={direction === "left"} disabled={!canAct || isPhaseLockedDir("left") || phaseRemaining <= 0} locked={isPhaseLockedDir("left")} onClick={handleDirectionSelect} />
-									</Box>
-									<Box className="mp-dial__center">
-										<span
-											className="mp-heading__arrow"
-											style={{ transform: `rotate(${heading}deg)`, borderBottomColor: direction ? "#f1c40f" : "#4a9eff" }}
-											title={`船体朝向 ${Math.round(heading)}°`}
-											aria-label={`船体朝向 ${Math.round(heading)} 度`}
-										/>
-									</Box>
-									{/* 窄容器：方向盘缩成一行四键，朝向由中央箭头姿态标注 */}
 									{(["forward", "backward", "left", "right"] as const).map((dir, index) => (
-										<Box key={`compact-${dir}`} gridColumn={String(index + 1)} gridRow="4" className="mp-dial__compact">
+										<Box key={dir} gridColumn={String(index + 1)} gridRow="1">
 											<DialButton dir={dir} selected={direction === dir} disabled={!canAct || isPhaseLockedDir(dir) || phaseRemaining <= 0} locked={isPhaseLockedDir(dir)} onClick={handleDirectionSelect} />
 										</Box>
 									))}
-									<Box gridColumn="3" gridRow="2">
-										<DialButton dir="right" selected={direction === "right"} disabled={!canAct || isPhaseLockedDir("right") || phaseRemaining <= 0} locked={isPhaseLockedDir("right")} onClick={handleDirectionSelect} />
-									</Box>
-									<Box gridColumn="2" gridRow="3">
-										<DialButton dir="backward" selected={direction === "backward"} disabled={!canAct || isPhaseLockedDir("backward") || phaseRemaining <= 0} locked={isPhaseLockedDir("backward")} onClick={handleDirectionSelect} />
-									</Box>
 								</Box>
-
-								<Flex direction="column" className="mp-input-col" gap="4px">
-									{chosen ? (
-										<>
-											<Box className="mp-input-row">
-												<input
-													className={`mp-input ${translateIssue ? "mp-input--invalid" : ""}`}
-													type="text"
-													inputMode="numeric"
-													pattern="-?[0-9]*"
-													value={translateDraft}
-													aria-label="平移距离（米）"
-													aria-invalid={Boolean(translateIssue)}
-													onChange={(e) => applyTranslation(e.target.value)}
-													disabled={!canAct}
-													onKeyDown={(e) => { if (e.key === "Enter" && canExecute) void handleExecute(); }}
-												/>
-												<Text size="1" color="gray">m</Text>
-												<Text size="1" className="mp-source__arrow"> | </Text>
-												<Text size="1" style={{ color: "#cfe8ff" }}>{chosen.label}</Text>
-											</Box>
-											<input
-												className="mp-slider"
-												type="range"
-												min={0}
-												max={phaseRemaining}
-												step={SLIDER_STEP}
-												value={translate}
-												onChange={(e) => handleTranslateSlider(Number(e.target.value))}
-												disabled={!canAct || phaseRemaining === 0}
-												aria-label="平移距离滑块"
-											/>
-										</>
-									) : (
-										<Flex align="center" gap="1">
-											<Info size={12} style={{ color: "#4a6a8a", flexShrink: 0 }} />
-											<Text size="1" color="gray">选择箭头设定方向，再输入距离</Text>
-										</Flex>
-									)}
-									<Box className="mp-hint-slot">
-										{translateIssue ? (
-											<Text className="mp-hint mp-hint--warn">{translateIssue}</Text>
-										) : (
-											<Text className="mp-hint">
-												{phaseRemaining === 0 ? `阶段 ${currentPhase} 预算已用完，可跳过` : `本阶段剩余 ${phaseRemaining}m，整数，步进 ${SLIDER_STEP}m`}
-											</Text>
-										)}
-									</Box>
-								</Flex>
+								<Box className="mp-heading" title={`船体朝向 ${Math.round(heading)}°`}>
+									<span
+										className="mp-heading__arrow"
+										style={{ transform: `rotate(${heading}deg)`, borderBottomColor: direction ? "#f1c40f" : "#4a9eff" }}
+										aria-label={`船体朝向 ${Math.round(heading)} 度`}
+									/>
+								</Box>
 							</Flex>
+
+							<Box className="mp-input-col">
+								<Box className="mp-input-row">
+									<input
+										className={`mp-input ${translateIssue ? "mp-input--invalid" : ""}`}
+										type="text"
+										inputMode="numeric"
+										pattern="-?[0-9]*"
+										value={translateDraft}
+										aria-label="平移距离（米）"
+										aria-invalid={Boolean(translateIssue)}
+										onChange={(e) => applyTranslation(e.target.value)}
+										disabled={!canAct}
+										onKeyDown={(e) => { if (e.key === "Enter" && canExecute) void handleExecute(); }}
+									/>
+									<Text size="1" color="gray" style={{ flexShrink: 0 }}>m</Text>
+									<input
+										className="mp-slider"
+										type="range"
+										min={0}
+										max={phaseRemaining}
+										step={SLIDER_STEP}
+										value={translate}
+										onChange={(e) => handleTranslateSlider(Number(e.target.value))}
+										disabled={!canAct || phaseRemaining === 0}
+										aria-label="平移距离滑块"
+									/>
+									<Text size="1" className="mp-dir-label" title={chosen ? `已选${chosen.label}` : "未选择方向"}>
+										{chosen ? chosen.label : "未选方向"}
+									</Text>
+								</Box>
+							</Box>
 
 							<Box className="mp-budget">
 								<Box className="mp-budget__head">
-									<Text size="1" color="gray"><span className="mp-long">阶段 </span>{currentPhase} 已用 {phaseUsed}m</Text>
+									<span>已用 {phaseUsed}m，余 {phaseRemaining}m</span>
 									<strong>{phaseRemaining - translate}m</strong>
 								</Box>
 								<Box className="mp-budget__track">
@@ -493,14 +428,20 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true,
 									/>
 								</Box>
 							</Box>
-						</Flex>
+
+							<Box className="mp-hint-slot">
+								<Text className={translateIssue ? "mp-hint mp-hint--warn" : "mp-hint"}>
+									{translateIssue ?? (phaseRemaining === 0 ? "预算已用完，可跳过" : executeHint ?? `整数，步进 ${SLIDER_STEP}m`)}
+								</Text>
+							</Box>
+						</>
 					) : (
-						<Flex direction="column" gap="6px" style={{ flex: 1, minHeight: 0 }}>
-							<Flex align="center" gap="4px">
+						<>
+							<Flex align="center" gap="2px">
 								<Button size="1" variant="soft" color="gray" onClick={() => stepRotate(-15)} disabled={!canAct} title="逆时针 15°" aria-label="逆时针 15 度">
 									<RotateCcw size={13} />
 								</Button>
-								<Flex direction="column" className="mp-input-col" gap="4px">
+								<Box className="mp-input-col">
 									<Box className="mp-input-row">
 										<input
 											className={`mp-input ${rotateIssue ? "mp-input--invalid" : ""}`}
@@ -514,9 +455,8 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true,
 											disabled={!canAct}
 											onKeyDown={(e) => { if (e.key === "Enter" && canExecute) void handleExecute(); }}
 										/>
-										<Text size="1" style={{ color: rotate > 0 ? "#4a9eff" : rotate < 0 ? "#ff6f8f" : "#6b8aaa" }}>°</Text>
-										<Text size="1" color="gray">
-											{rotate > 0 ? "顺时针" : rotate < 0 ? "逆时针" : "未设定"}
+										<Text size="1" style={{ color: rotate > 0 ? "#4a9eff" : rotate < 0 ? "#ff6f8f" : "#6b8aaa" }}>
+											°{rotate > 0 ? " 顺" : rotate < 0 ? " 逆" : ""}
 										</Text>
 									</Box>
 									<input
@@ -530,14 +470,14 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true,
 										disabled={!canAct || turnRemaining === 0}
 										aria-label="转向角度滑块"
 									/>
-								</Flex>
+								</Box>
 								<Button size="1" variant="soft" color="gray" onClick={() => stepRotate(15)} disabled={!canAct} title="顺时针 15°" aria-label="顺时针 15 度">
 									<RotateCw size={13} />
 								</Button>
 							</Flex>
 							<Box className="mp-budget">
 								<Box className="mp-budget__head">
-									<Text size="1" color="gray"><span className="mp-long">阶段 </span>B 已用 {turnUsed}°</Text>
+									<span>已用 {turnUsed}°，余 {turnRemaining}°</span>
 									<strong>{turnRemaining - Math.abs(rotate)}°</strong>
 								</Box>
 								<Box className="mp-budget__track">
@@ -553,62 +493,61 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true,
 							</Box>
 							<Box className="mp-hint-slot">
 								<Text className={rotateIssue ? "mp-hint mp-hint--warn" : "mp-hint"}>
-									{rotateIssue ?? `剩余 ${turnRemaining}°，整数，步进 ${SLIDER_STEP}°`}
+									{rotateIssue ?? executeHint ?? `整数，步进 ${SLIDER_STEP}°`}
 								</Text>
 							</Box>
-						</Flex>
+						</>
 					)}
 				</Box>
 			</Box>
 
 			<Box className="battle-divider" />
 
-			{/* 列 3：指令 */}
+			{/* 指令 */}
 			<Box className="battle-col mp-col mp-col--actions">
 				<Box className="battle-col__header">
 					<Text size="1" weight="bold">指令</Text>
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 6px" }}>
+				<Box className="battle-col__content">
 					<Box className="mp-actions">
-					<Box className="mp-actions__main">
-						{gateReason && (
-							<Box
-								className={`mp-gate ${["舰船已摧毁", "未连接房间", "舰船数据缺失", "过载中，无法移动或转向"].some((r) => gateReason.startsWith(r)) ? "mp-gate--hard" : ""}`}
-								role="status"
+						<Box className="mp-actions__main">
+							{gateReason && (
+								<Box
+									className={`mp-gate ${["舰船已摧毁", "未连接房间", "舰船数据缺失", "过载中，无法移动或转向"].some((r) => gateReason.startsWith(r)) ? "mp-gate--hard" : ""}`}
+									role="status"
+									title={gateReason}
+								>
+									<AlertTriangle size={11} style={{ flexShrink: 0, marginTop: 1 }} />
+									<Text size="1" style={{ color: "inherit" }}>{gateReason}</Text>
+								</Box>
+							)}
+							<Button
+								size="2"
+								variant="solid"
+								color={currentPhase === "B" ? "amber" : currentPhase === "C" ? "blue" : "green"}
+								onClick={handleExecute}
+								disabled={!canExecute}
 							>
-								<AlertTriangle size={11} style={{ flexShrink: 0, marginTop: 1 }} />
-								<Text size="1" style={{ color: "inherit" }}>{gateReason}</Text>
-							</Box>
-						)}
-						<Button
-							size="2"
-							variant="solid"
-							color={currentPhase === "B" ? "amber" : currentPhase === "C" ? "blue" : "green"}
-							onClick={handleExecute}
-							disabled={!canExecute}
-							style={{ minHeight: 32 }}
-						>
-							<Check size={14} /> {busy ? "提交中" : "执行"}
-						</Button>
-						{!gateReason && executeHint && (
-							<Text className="mp-hint">{executeHint}</Text>
-						)}
-						<Button size="1" variant="soft" color="gray" onClick={handleAdvancePhase} disabled={!canAct || busy} title="不移动，直接进入下一阶段">
-							<ChevronRight size={12} /> 跳过阶段
-						</Button>
-					</Box>
-					<Box className="mp-actions__status">
-						{feedback ? (
-							<Box className={`mp-flash ${feedback.kind === "error" ? "mp-flash--error" : ""}`} role="status" aria-live="polite">
-								{feedback.kind === "ok" ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
-								<Text size="1" style={{ color: "inherit" }}>{feedback.text}</Text>
-							</Box>
-						) : (
-							<Text className="mp-hint">
-								{lockedAll ? "另一组方向已锁定" : "执行后可继续移动，预算用完需跳过"}
-							</Text>
-						)}
-					</Box>
+								<Check size={14} /> {busy ? "提交中" : isDone ? "已结束" : "执行"}
+							</Button>
+							<Button size="1" variant="soft" color="gray" onClick={handleAdvancePhase} disabled={!canAct || busy} title="不移动，直接进入下一阶段">
+								<ChevronRight size={12} /> 跳过阶段
+							</Button>
+						</Box>
+						<Box className="mp-actions__status">
+							{feedback ? (
+								<Box className={`mp-flash ${feedback.kind === "error" ? "mp-flash--error" : ""}`} role="status" aria-live="polite">
+									{feedback.kind === "ok" ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
+									<Text size="1" style={{ color: "inherit" }}>{feedback.text}</Text>
+								</Box>
+							) : !gateReason && executeHint ? (
+								<Text className="mp-hint">{executeHint}</Text>
+							) : (
+								<Text className="mp-hint">
+									{lockedAll ? "另一组方向已锁定" : "执行后可继续移动"}
+								</Text>
+							)}
+						</Box>
 					</Box>
 				</Box>
 			</Box>

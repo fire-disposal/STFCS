@@ -1,10 +1,8 @@
 /**
  * WeaponPanel - 武器火控面板
  *
- * 左列：按挂载点分组的武器，含状态徽标与不可用原因
- * 中列：选中武器的参数与射界
- * 右列：射程射界内的可选目标，按目标分配发数
- * 底栏：合计发数、开火与偏差
+ * 左列（164px）：武器列表自身滚动，底部固定开火 / 偏差 / 分配量 / 禁用原因
+ * 右列：当前武器标题与伤害、射程、冷却；参数与射界图按需展开；下接目标列表
  *
  * 分配约束与服务端 validateAttackAllocations 一致：
  * 单武器总发数 ≤ 连射数；不允许多目标的武器只能选一个目标。
@@ -428,7 +426,7 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true, shi
 		return (
 			<Flex className="weapon-panel weapon-panel--empty" gap="2" align="center">
 				<Crosshair size={14} />
-				<Text size="1" color="gray">点击选择舰船</Text>
+				<Text size="1" color="gray">未选择舰船</Text>
 			</Flex>
 		);
 	}
@@ -437,7 +435,7 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true, shi
 		return (
 			<Flex className="weapon-panel weapon-panel--empty" gap="2" align="center">
 				<Crosshair size={14} />
-				<Text size="1" color="gray">该舰船无武器挂载</Text>
+				<Text size="1" color="gray">无武器挂载</Text>
 			</Flex>
 		);
 	}
@@ -452,26 +450,25 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true, shi
 	}
 
 	const infoTargeting = currentWeapon ? currentTargeting : undefined;
-	const statRows = [
+	const cooling = infoWeapon.cooldown > 0 ? `${infoWeapon.cooldown} 回合` : infoWeapon.specCooldown > 0 ? `装填 ${infoWeapon.specCooldown}` : "无";
+	const keyStats = [
+		{ label: "伤害", value: String(infoWeapon.damage) },
 		{ label: "射程", value: formatRange(infoWeapon.minRange, infoWeapon.range) },
+		{ label: "冷却", value: cooling },
+	];
+	const statRows = [
+		...keyStats,
 		{ label: "射界", value: `${infoWeapon.arc}°` },
 		{ label: "转向", value: `${infoWeapon.facing}°` },
 		{ label: "连射", value: String(infoWeapon.burstCount) },
-		{ label: "伤害", value: String(infoWeapon.damage), key: true },
-		{ label: "每发辐能", value: String(infoWeapon.fluxCost), key: true },
-		{ label: "冷却", value: infoWeapon.cooldown > 0 ? `${infoWeapon.cooldown} 回合` : infoWeapon.specCooldown > 0 ? `装填 ${infoWeapon.specCooldown} 回合` : "无" },
+		{ label: "每发辐能", value: String(infoWeapon.fluxCost) },
 		{ label: "多目标", value: infoWeapon.multiTarget ? "允许" : "单目标" },
-	].map((row) => (
-		<Box key={row.label} className={`weapon-stat-row${row.key ? " weapon-stat-row--key" : ""}`}>
-			<Text size="1" color="gray">{row.label}</Text>
-			<Text size="1">{row.value}</Text>
-		</Box>
-	));
+	];
 
 	return (
 		<Flex className={`weapon-panel weapon-panel--${controlMode}${showStats ? " show-stats" : ""}${showArc ? " show-arc" : ""}`}>
-			{/* 列1：按挂载点分组的武器 */}
-			<Box className="weapon-col weapon-col--list">
+			{/* 左列：武器列表（自身滚动） + 固定指令区 */}
+			<Box className="weapon-col weapon-col--left">
 				<Flex className="weapon-col__header" align="center" gap="1">
 					<Crosshair size={12} />
 					<Text size="1" weight="bold">武器</Text>
@@ -479,23 +476,21 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true, shi
 						{weapons.filter((w) => !w.blocked).length}/{weapons.length}
 					</Text>
 					<Box className="weapon-col__spacer" />
-					<Box className="weapon-col__toolbar">
-						<button
-							type="button"
-							className={`weapon-chip ${controlMode === "view" ? "weapon-chip--active" : ""}`}
-							onClick={() => setControlMode((mode) => (mode === "command" ? "view" : "command"))}
-							aria-pressed={controlMode === "view"}
-							title={controlMode === "command" ? "隐藏指令栏，只查看状态" : "显示开火指令栏"}
-						>
-							{controlMode === "command" ? <Eye size={10} /> : <Zap size={10} />}
-							{controlMode === "command" ? "查看" : "指令"}
-						</button>
-					</Box>
+					<button
+						type="button"
+						className={`weapon-chip ${controlMode === "view" ? "weapon-chip--active" : ""}`}
+						onClick={() => setControlMode((mode) => (mode === "command" ? "view" : "command"))}
+						aria-pressed={controlMode === "view"}
+						title={controlMode === "command" ? "隐藏指令，只查看状态" : "显示开火指令"}
+					>
+						{controlMode === "command" ? <Eye size={10} /> : <Zap size={10} />}
+						{controlMode === "command" ? "查看" : "指令"}
+					</button>
 				</Flex>
 				<Box className="weapon-col__content weapon-list">
 					{groupEntries.map((group) => (
 						<Box key={group.key || "__ungrouped__"} className="weapon-group">
-							<Box className="weapon-group__label">{group.key || "挂载"}</Box>
+							{group.key && <Box className="weapon-group__label">{group.key}</Box>}
 							{group.items.map((w) => {
 								const active = w.mountId === selectedMountId;
 								const targetData = allWeaponsTargeting.get(w.mountId);
@@ -508,110 +503,141 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true, shi
 										onClick={() => handleSelectWeapon(w)}
 										title={w.reason ?? (validCount > 0 ? `${w.name}，有效目标 ${validCount}` : w.name)}
 									>
-										<Box className="weapon-item__line">
-											<Text size="1" className="weapon-item__name">{w.name}</Text>
-											<Badge size="1" className={`weapon-status weapon-status--${(STATE_META[w.statusKey] ?? STATE_META.READY).tone}`}>
-												{w.stateLabel}
-											</Badge>
-										</Box>
-										<Box className="weapon-item__meta">
-											<Text size="1" color="gray">{formatMountLabel(w)}</Text>
-											<Text size="1" className="weapon-item__targets">
-												{!w.blocked && validCount > 0 ? `目标 ${validCount}` : ""}
-											</Text>
-										</Box>
-										{w.reason ? (
-											<Text size="1" className="weapon-item__reason">{w.reason}</Text>
-										) : validCount === 0 && targetData && !isLoading ? (
-											<Text size="1" className="weapon-item__reason">射界内无目标</Text>
-										) : null}
+										<Text size="1" className="weapon-item__name">{w.name}</Text>
+										<Badge size="1" className={`weapon-status weapon-status--${(STATE_META[w.statusKey] ?? STATE_META.READY).tone}`}>
+											{w.stateLabel}
+										</Badge>
+										<Text size="1" className="weapon-item__meta">{formatMountLabel(w)}</Text>
 									</button>
 								);
 							})}
 						</Box>
 					))}
 				</Box>
+
+				{controlMode === "view" ? (
+					<Box className="weapon-fire weapon-fire--readonly">
+						<Text size="1" color="gray">仅查看，无法下达指令</Text>
+						<Text size="1">可用 {weapons.filter((w) => !w.blocked).length}/{weapons.length}，目标 {validTargetCount}</Text>
+					</Box>
+				) : (
+					<Box className="weapon-fire">
+						<Box className="weapon-fire__row">
+							<Button
+								className="weapon-fire__btn weapon-fire__btn--primary"
+								size="1"
+								variant="solid"
+								color="red"
+								onClick={handleFire}
+								disabled={fireDisabled}
+								aria-describedby="weapon-fire-reason"
+								data-magnetic
+							>
+								<Text size="1" weight="bold">开火</Text>
+							</Button>
+							<Button
+								className="weapon-fire__btn"
+								size="1"
+								variant="soft"
+								color="gray"
+								onClick={handleDeviation}
+								disabled={fireDisabled}
+								aria-describedby="weapon-fire-reason"
+								data-magnetic
+							>
+								<Text size="1">偏差</Text>
+							</Button>
+						</Box>
+						<Box className={`weapon-fire__meter ${burstFull ? "weapon-fire__meter--full" : ""}`} aria-live="polite">
+							<Box className="weapon-fire__bar">
+								<Box
+									className="weapon-fire__bar-fill"
+									style={{ width: `${burst > 0 ? Math.min(100, (usedShots / burst) * 100) : 0}%` }}
+								/>
+							</Box>
+							<Text size="1" className="weapon-fire__count">{usedShots}/{burst}</Text>
+							<Text size="1" className="weapon-fire__flux">+{Math.round(usedShots * (currentWeapon?.fluxCost ?? 0))}</Text>
+							{selectedTargetCount > 0 && (
+								<button type="button" className="weapon-fire__clear" onClick={clearAllocations} title="清除全部分配">
+									清除
+								</button>
+							)}
+						</Box>
+						{fireReason && (
+							<Box id="weapon-fire-reason" className={`weapon-fire__reason weapon-fire__reason--${fireReason.severity}`} role="status">
+								{fireReason.severity === "block" ? <AlertTriangle size={10} /> : <LocateFixed size={10} />}
+								<Text size="1">{fireReason.text}</Text>
+							</Box>
+						)}
+					</Box>
+				)}
 			</Box>
 
-			{/* 列2：武器参数与射界 */}
-			<Box className="weapon-col weapon-col--info">
-				<Flex className="weapon-col__header" align="center" gap="2">
-					<Text size="1" weight="bold" className="weapon-info__name">{infoWeapon.name}</Text>
-					<Badge size="1" style={{ color: DAMAGE_TYPE_COLORS[infoWeapon.damageType as keyof typeof DAMAGE_TYPE_COLORS] ?? "#888" }}>
-						{infoWeapon.damageType}
-					</Badge>
-					<Box className="weapon-col__spacer" />
-					<Box className="weapon-col__toolbar">
+			{/* 右列：当前武器摘要 / 目标列表 / 展开区 */}
+			<Box className="weapon-main">
+				<Box className="weapon-col weapon-col--info">
+					<Flex className="weapon-col__header" align="center" gap="1">
+						<Text size="1" weight="bold" className="weapon-info__name">{infoWeapon.name}</Text>
+						<Badge size="1" style={{ color: DAMAGE_TYPE_COLORS[infoWeapon.damageType as keyof typeof DAMAGE_TYPE_COLORS] ?? "#888" }}>
+							{infoWeapon.damageType}
+						</Badge>
+						<Box className="weapon-col__spacer" />
 						<button
 							type="button"
-							className={`weapon-chip weapon-chip--info weapon-chip--stats ${showStats ? "weapon-chip--active" : ""}`}
+							className={`weapon-chip weapon-chip--stats ${showStats ? "weapon-chip--active" : ""}`}
 							onClick={() => setShowStats((value) => !value)}
 							aria-pressed={showStats}
-							title={showStats ? "收起参数" : "展开参数"}
+							aria-expanded={showStats}
 						>
 							参数
 						</button>
 						<button
 							type="button"
-							className={`weapon-chip weapon-chip--info weapon-chip--arc ${showArc ? "weapon-chip--active" : ""}`}
+							className={`weapon-chip weapon-chip--arc ${showArc ? "weapon-chip--active" : ""}`}
 							onClick={() => setShowArc((value) => !value)}
 							aria-pressed={showArc}
-							title={showArc ? "收起射界示意图" : "展开射界示意图"}
+							aria-expanded={showArc}
 						>
-							射界图
+							射界
 						</button>
-					</Box>
-				</Flex>
-				<Box className="weapon-col__content">
-					<Box className="weapon-info__section weapon-info__section--stats">
-						<Box className={`weapon-info__stats${showStats ? " weapon-info__stats--open" : ""}`}>
-							{statRows}
-						</Box>
-					</Box>
-
-					{currentWeapon ? (
-						<>
-							<Box className="weapon-info__section weapon-info__section--arc">
-								<Text size="1" color="gray" className="weapon-info__section-label">射界与象限</Text>
-								<QuadrantDiagram
-									arc={infoWeapon.arc}
-									facing={infoWeapon.facing}
-									targets={infoTargeting?.validTargets ?? []}
-								/>
+					</Flex>
+					<Box className="weapon-info__keys">
+						{keyStats.map((row) => (
+							<Box key={row.label} className="weapon-key">
+								<span>{row.label}</span>
+								<strong>{row.value}</strong>
 							</Box>
-							<Flex className="weapon-info__summary" gap="2" wrap="wrap">
-								<Badge size="1" className={`weapon-status weapon-status--${(STATE_META[infoWeapon.statusKey] ?? STATE_META.READY).tone}`}>
-									{infoWeapon.stateLabel}
-								</Badge>
-								{infoWeapon.reason && <Text size="1" color="amber">{infoWeapon.reason}</Text>}
-								<Text size="1" color="gray">
-									连射上限 {infoWeapon.burstCount}，{infoWeapon.multiTarget ? "可分配多目标" : "仅限单目标"}
-								</Text>
+						))}
+					</Box>
+					{showStats && (
+						<Box className="weapon-info__stats">
+							{statRows.map((row) => (
+								<Box key={row.label} className="weapon-stat-row">
+									<span>{row.label}</span>
+									<strong>{row.value}</strong>
+								</Box>
+							))}
+						</Box>
+					)}
+					{showArc && (
+						<Flex className="weapon-info__arc" gap="2" align="center">
+							<QuadrantDiagram arc={infoWeapon.arc} facing={infoWeapon.facing} targets={infoTargeting?.validTargets ?? []} />
+							<Flex direction="column" gap="1" className="weapon-info__arc-notes">
+								<Text size="1" color="gray">射界 {infoWeapon.arc}°，连射 {infoWeapon.burstCount}</Text>
+								<Text size="1" color="gray">{infoWeapon.multiTarget ? "可分配多目标" : "仅单目标"}</Text>
 							</Flex>
-							{infoWeapon.tags.length > 0 && (
-								<Flex gap="1" wrap="wrap" className="weapon-info__tags">
-									{infoWeapon.tags.map((tag) => (
-										<Badge key={tag} size="1" variant="soft" color="blue">{tag}</Badge>
-									))}
-								</Flex>
-							)}
-						</>
-					) : (
-						<Text size="1" color="gray">选择武器查看参数</Text>
+						</Flex>
 					)}
 				</Box>
-			</Box>
 
-			{/* 列3：目标与发数分配 */}
-			<Box className="weapon-col weapon-col--targets">
-				<Flex className="weapon-col__header" align="center" gap="1">
-					<Swords size={12} />
-					<Text size="1" weight="bold">目标</Text>
-					<Text size="1" color="gray" className="weapon-col__count weapon-col__count--targets">
-						{selectedTargetCount}/{currentWeapon?.multiTarget ? "∞" : "1"}，{usedShots}/{burst}
-					</Text>
-					<Box className="weapon-col__spacer" />
-					<Box className="weapon-col__toolbar">
+				<Box className="weapon-col weapon-col--targets">
+					<Flex className="weapon-col__header" align="center" gap="1">
+						<Swords size={12} />
+						<Text size="1" weight="bold">目标</Text>
+						<Text size="1" color="gray" className="weapon-col__count">
+							{selectedTargetCount}/{currentWeapon?.multiTarget ? "∞" : "1"}
+						</Text>
+						<Box className="weapon-col__spacer" />
 						{(["valid", "all"] as const).map((mode) => (
 							<button
 								key={mode}
@@ -620,194 +646,105 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true, shi
 								onClick={() => setFilter(mode)}
 								aria-pressed={filter === mode}
 							>
-								{mode === "valid" ? "在射界内" : "全部"}
+								{mode === "valid" ? "射界内" : "全部"}
 							</button>
 						))}
-					</Box>
-				</Flex>
-				<Box className="weapon-col__content target-list">
-					{isLoadingTargets && (
-						<Flex className="target-list__loading" align="center" justify="center" gap="2">
-							<Loader2 size={14} className="spin" />
-							<Text size="1" color="gray">获取目标</Text>
-						</Flex>
-					)}
-					{!isLoadingTargets && targetRows.length === 0 && (
-						<Flex className="target-list__empty" direction="column" align="center" justify="center" gap="1">
-							<Crosshair size={14} />
-							<Text size="1" color="gray">
-								{!currentWeapon
-									? "未选择武器"
-									: currentWeapon.blocked
-										? "武器不可用，无目标"
-										: filter === "valid"
-											? "射界内无目标"
-											: "附近无目标"}
-							</Text>
-							{filter === "valid" && currentWeapon && !currentWeapon.blocked && (currentTargeting?.validTargets.length ?? 0) > 0 && (
-								<button type="button" className="weapon-chip" onClick={() => setFilter("all")}>
-									查看全部 {currentTargeting!.validTargets.length} 个
-								</button>
-							)}
-						</Flex>
-					)}
-					{!isLoadingTargets && targetRows.map((target) => {
-						const valid = isValidTarget(target);
-						const shots = allocations[target.id] ?? 0;
-						const selected = shots > 0;
-						const others = usedShots - shots;
-						const blockReason = targetBlockReason(target);
-						const cannotAdd = !selected && (burstFull || !canAddTarget);
-						return (
-							<Box
-								key={target.id}
-								className={`target-row ${selected ? "target-row--selected" : ""} ${valid ? "" : "target-row--blocked"}`}
-							>
-								<button
-									type="button"
-									className="target-row__main"
-									onClick={() => handleToggleTarget(target)}
-									disabled={!valid || (!selected && cannotAdd)}
-									title={blockReason ?? (cannotAdd ? (burstFull ? "发数已分配完" : "该武器只能选一个目标") : undefined)}
-								>
-									<Box className={`target-row__check ${selected ? "target-row__check--on" : ""}`} />
-									<Text size="1" className="target-row__name">{target.name}</Text>
-									<Text size="1" className="target-row__dist">{Math.round(target.distance)}</Text>
-									{target.quadrant != null ? (
-										<Text size="1" className="target-row__quadrant">{QUADRANT_LABELS[target.quadrant] ?? target.quadrant}</Text>
-									) : (
-										<Text size="1" className="target-row__quadrant target-row__quadrant--empty">—</Text>
-									)}
-								</button>
-								{blockReason ? (
-									<Text size="1" className="target-row__block">{blockReason}</Text>
-								) : (
-									<Flex className="target-row__alloc" align="center" gap="1">
-										<IconButton
-											size="1"
-											variant="ghost"
-											color="gray"
-											aria-label={`${target.name} 减少一发`}
-											disabled={shots === 0}
-											onClick={() => adjustShots(target.id, -1)}
-										>
-											<Minus size={10} />
-										</IconButton>
-										<Text size="1" className="target-row__shots" aria-label="已分配发数">{shots}</Text>
-										<IconButton
-											size="1"
-											variant="ghost"
-											color="gray"
-											aria-label={`${target.name} 增加一发`}
-											disabled={burstFull || (!selected && !canAddTarget)}
-											onClick={() => adjustShots(target.id, 1)}
-										>
-											<Plus size={10} />
-										</IconButton>
-										<Tooltip content="把剩余发数全部给此目标">
-											<button
-												type="button"
-												className="target-row__max"
-												disabled={burstFull || !valid}
-												onClick={() => setShotsTo(target.id, others + remainingShots)}
-												aria-label={`${target.name} 分配剩余发数`}
-											>
-												<ChevronsUp size={10} />
-											</button>
-										</Tooltip>
-									</Flex>
+					</Flex>
+					<Box className="weapon-col__content target-list">
+						{isLoadingTargets && (
+							<Flex className="target-list__loading" align="center" justify="center" gap="2">
+								<Loader2 size={14} className="spin" />
+								<Text size="1" color="gray">获取目标</Text>
+							</Flex>
+						)}
+						{!isLoadingTargets && targetRows.length === 0 && (
+							<Box className="target-list__empty">
+								<Text size="1" color="gray">
+									{!currentWeapon
+										? "未选择武器"
+										: currentWeapon.blocked
+											? "武器不可用"
+											: filter === "valid"
+												? "射界内无目标"
+												: "附近无目标"}
+								</Text>
+								{filter === "valid" && currentWeapon && !currentWeapon.blocked && (currentTargeting?.validTargets.length ?? 0) > 0 && (
+									<button type="button" className="weapon-chip" onClick={() => setFilter("all")}>
+										查看全部 {currentTargeting!.validTargets.length}
+									</button>
 								)}
 							</Box>
-						);
-					})}
+						)}
+						{!isLoadingTargets && targetRows.map((target) => {
+							const valid = isValidTarget(target);
+							const shots = allocations[target.id] ?? 0;
+							const selected = shots > 0;
+							const others = usedShots - shots;
+							const blockReason = targetBlockReason(target);
+							const cannotAdd = !selected && (burstFull || !canAddTarget);
+							return (
+								<Box
+									key={target.id}
+									className={`target-row ${selected ? "target-row--selected" : ""} ${valid ? "" : "target-row--blocked"}`}
+								>
+									<button
+										type="button"
+										className="target-row__main"
+										onClick={() => handleToggleTarget(target)}
+										disabled={!valid || (!selected && cannotAdd)}
+										title={blockReason ?? (cannotAdd ? (burstFull ? "发数已分配完" : "只能选一个目标") : undefined)}
+									>
+										<Box className={`target-row__check ${selected ? "target-row__check--on" : ""}`} />
+										<Text size="1" className="target-row__name">{target.name}</Text>
+										<Text size="1" className="target-row__dist">{Math.round(target.distance)}</Text>
+										{target.quadrant != null ? (
+											<Text size="1" className="target-row__quadrant">{QUADRANT_LABELS[target.quadrant] ?? target.quadrant}</Text>
+										) : blockReason ? (
+											<Text size="1" className="target-row__block">{blockReason}</Text>
+										) : null}
+									</button>
+									{!blockReason && (
+										<Flex className="target-row__alloc" align="center" gap="1">
+											<IconButton
+												size="1"
+												variant="ghost"
+												color="gray"
+												aria-label={`${target.name} 减少一发`}
+												disabled={shots === 0}
+												onClick={() => adjustShots(target.id, -1)}
+											>
+												<Minus size={10} />
+											</IconButton>
+											<Text size="1" className="target-row__shots" aria-label="已分配发数">{shots}</Text>
+											<IconButton
+												size="1"
+												variant="ghost"
+												color="gray"
+												aria-label={`${target.name} 增加一发`}
+												disabled={burstFull || (!selected && !canAddTarget)}
+												onClick={() => adjustShots(target.id, 1)}
+											>
+												<Plus size={10} />
+											</IconButton>
+											<Tooltip content="剩余发数全给此目标">
+												<button
+													type="button"
+													className="target-row__max"
+													disabled={burstFull || !valid}
+													onClick={() => setShotsTo(target.id, others + remainingShots)}
+													aria-label={`${target.name} 分配剩余发数`}
+												>
+													<ChevronsUp size={10} />
+												</button>
+											</Tooltip>
+										</Flex>
+									)}
+								</Box>
+							);
+						})}
+					</Box>
 				</Box>
 			</Box>
-
-			{/* 列4：指令 */}
-			<Flex className="weapon-col weapon-col--fire" direction="column">
-					<Flex className="weapon-col__header" align="center" gap="1">
-					{controlMode === "command" ? <Swords size={12} /> : <Eye size={12} />}
-					<Text size="1" weight="bold">{controlMode === "command" ? "指令" : "查看"}</Text>
-				</Flex>
-				{controlMode === "view" ? (
-					<Flex direction="column" gap="2" className="weapon-col__content fire-col">
-						<Text size="1" color="gray">仅查看火力状态，不可下达指令</Text>
-						<Flex direction="column" gap="1" className="fire-col__readonly">
-							<Text size="1">可用武器 {weapons.filter((w) => !w.blocked).length}/{weapons.length}</Text>
-							<Text size="1">选中武器目标 {validTargetCount}</Text>
-						</Flex>
-					</Flex>
-				) : (
-				<>
-				<Flex direction="column" gap="2" className="weapon-col__content fire-col">
-					<Box className="fire-col__top">
-					<Box className="fire-col__meter" aria-live="polite">
-						<Flex justify="between" align="baseline">
-							<Text size="1" color="gray">分配</Text>
-							<Text size="2" weight="bold" className={burstFull ? "fire-col__shots fire-col__shots--full" : "fire-col__shots"}>
-								{usedShots}/{burst}
-							</Text>
-						</Flex>
-						<Box className="fire-col__bar">
-							<Box
-								className="fire-col__bar-fill"
-								style={{ width: `${burst > 0 ? Math.min(100, (usedShots / burst) * 100) : 0}%` }}
-							/>
-						</Box>
-						<Text size="1" color="gray">
-							{selectedTargetCount} 个目标{currentWeapon && !currentWeapon.multiTarget ? "（单目标）" : ""}
-						</Text>
-						{currentWeapon && (
-							<Text size="1" color="gray">
-								预计辐能 +{Math.round(usedShots * currentWeapon.fluxCost)}
-							</Text>
-						)}
-					</Box>
-					</Box>
-
-					<Flex direction="column" gap="1" className="fire-col__actions">
-						<Button
-							className="fire-col-btn"
-							size="2"
-							variant="solid"
-							color="red"
-							onClick={handleFire}
-							disabled={fireDisabled}
-							aria-describedby="weapon-fire-reason"
-							data-magnetic
-						>
-							<Text size="1" weight="bold">开火</Text>
-						</Button>
-						<Button
-							className="fire-col-btn fire-col-btn--secondary"
-							size="2"
-							variant="soft"
-							color="gray"
-							onClick={handleDeviation}
-							disabled={fireDisabled}
-							aria-describedby="weapon-fire-reason"
-							data-magnetic
-						>
-							<Text size="1">偏差</Text>
-						</Button>
-					</Flex>
-
-					{selectedTargetCount > 0 && (
-						<button type="button" className="weapon-chip fire-col__clear" onClick={clearAllocations}>
-							清除分配
-						</button>
-					)}
-
-					{fireReason && (
-						<Flex id="weapon-fire-reason" className="fire-col__reason" gap="1" align="start" role="status">
-							{fireReason.severity === "block" ? <AlertTriangle size={11} /> : <LocateFixed size={11} />}
-							<Text size="1">{fireReason.text}</Text>
-						</Flex>
-					)}
-				</Flex>
-				</>
-				)}
-			</Flex>
 		</Flex>
 	);
 };

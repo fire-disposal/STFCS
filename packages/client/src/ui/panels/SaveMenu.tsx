@@ -106,9 +106,8 @@ export const SaveMenu: React.FC<SaveMenuProps> = ({ isHost, inRoom }) => {
 		<>
 		<Dialog.Root open={open} onOpenChange={setOpen}>
 			<Dialog.Trigger>
-				<button className="top-bar__action-btn" title="存档">
+				<button className="top-bar__action-btn" title="存档" aria-label="存档">
 					<Save size={16} />
-					存档
 				</button>
 			</Dialog.Trigger>
 
