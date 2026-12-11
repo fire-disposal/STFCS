@@ -95,17 +95,12 @@ export const MiniShipPreview: React.FC<MiniShipPreviewProps> = ({
 		const halfW = ((spec.width ?? 30) / 2) * zoom;
 		const halfL = ((spec.length ?? 50) / 2) * zoom;
 
-		// 舰体轮廓：船头向上（heading 0），舷宽 X 只影响横向
+		// 舰体轮廓：与游戏内判定框一致，船头向上（heading 0）的菱形
 		ctx.beginPath();
 		ctx.moveTo(cx, cy - halfL);
-		ctx.lineTo(cx + halfW * 0.72, cy - halfL * 0.62);
-		ctx.lineTo(cx + halfW, cy - halfL * 0.08);
-		ctx.lineTo(cx + halfW * 0.86, cy + halfL * 0.44);
-		ctx.lineTo(cx + halfW * 0.34, cy + halfL * 0.82);
-		ctx.lineTo(cx - halfW * 0.34, cy + halfL * 0.82);
-		ctx.lineTo(cx - halfW * 0.86, cy + halfL * 0.44);
-		ctx.lineTo(cx - halfW, cy - halfL * 0.08);
-		ctx.lineTo(cx - halfW * 0.72, cy - halfL * 0.62);
+		ctx.lineTo(cx + halfW, cy);
+		ctx.lineTo(cx, cy + halfL);
+		ctx.lineTo(cx - halfW, cy);
 		ctx.closePath();
 		ctx.fillStyle = "rgba(74, 158, 255, 0.14)";
 		ctx.fill();
