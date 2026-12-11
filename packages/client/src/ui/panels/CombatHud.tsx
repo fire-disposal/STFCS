@@ -56,24 +56,15 @@ const PANEL_DEFS: PanelDef[] = [
 	{ id: "shield", label: "护盾管理", icon: <Shield size={16} /> },
 ];
 
-const PANEL_ORDER: Record<PanelId, number> = { "ship-info": 0, movement: 1, weapon: 2, shield: 3 };
-
 /** 画布内边距；面板距舰船的横向间距 */
 const EDGE = 12;
-const SHIP_GAP = 72;
-const STACK_GAP = 10;
-/** 画布放不下整组面板时，分组错开可用的最大纵向跨度 */
-const FALLBACK_SPREAD = 260;
+const SHIP_GAP = 150;
 
 const RAIL_BTN = 36;
 const RAIL_GAP = 3;
 const RAIL_PAD = 5;
 const RAIL_WIDTH = RAIL_BTN + RAIL_PAD * 2 + 2;
 const RAIL_HEIGHT = PANEL_DEFS.length * RAIL_BTN + (PANEL_DEFS.length - 1) * RAIL_GAP + RAIL_PAD * 2 + 2;
-/** 图标轨与舰船的间距，需大于面板的横向间隙 */
-const RAIL_OFFSET = SHIP_GAP / 2;
-/** 图标轨与相邻面板之间保留的留白 */
-const RAIL_CLEARANCE = 4;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -138,80 +129,24 @@ export const CombatHud: React.FC = () => {
 		return { x: size.width / 2 + screen.x, y: size.height / 2 + screen.y };
 	}, [camera.x, camera.y, size.height, size.width, viewRotation, zoom]);
 
-	// 面板尺寸随画布收敛：窄画布下优先保证不横向溢出
+	// 面板尺寸随画布收敛；位置不依赖画布边界
 	const panelWidth = size.width > 0
 		? Math.floor(clamp(size.width - EDGE * 2 - 24, Math.min(300, size.width - EDGE * 2 - 8), 560))
 		: 560;
 	const panelHeight = Math.round(clamp(size.height - RAIL_PAD * 2, 240, 340));
-	const stacked = size.height > 0
-		&& RAIL_HEIGHT + EDGE * 2 + 20 <= size.height
-		&& panelHeight * 2 + STACK_GAP + EDGE * 2 <= size.height;
 
-	// 允许面板出界，只保留至少一块可抓取的区域，避免全部被推回边角堆叠
-	const MIN_VISIBLE_X = 140;
-	const MIN_VISIBLE_Y = 38;
-	const minCenterX = -panelWidth / 2 + MIN_VISIBLE_X;
-	const maxCenterX = size.width + panelWidth / 2 - MIN_VISIBLE_X;
-	const minCenterY = -panelHeight / 2 + MIN_VISIBLE_Y;
-	const maxCenterY = size.height + panelHeight / 2 - MIN_VISIBLE_Y;
-	const fallbackSpread = Math.max(120, Math.min(260, size.height * 0.35));
+	const DEFAULT_Y: Record<PanelId, number> = {
+		"ship-info": -150,
+		movement: 140,
+		weapon: 0,
+		shield: 260,
+	};
 
-	/** 单块面板的默认偏移：按左右剩余空间选边，纵向居中 */
-	const defaultOffsetFor = useCallback((shipPoint: Point, panelId: PanelId): Point => {
-		const fitsRight = shipPoint.x + SHIP_GAP + panelWidth <= size.width - EDGE;
-		const fitsLeft = shipPoint.x - SHIP_GAP - panelWidth >= EDGE;
-		const side = fitsRight ? 1 : fitsLeft || shipPoint.x <= size.width / 2 ? -1 : 1;
-		const centered = panelId === "weapon" ? 0 : (fallbackSpread / 6) * (PANEL_ORDER[panelId] - 1.5);
-		return { x: side * (panelWidth / 2 + SHIP_GAP), y: Math.round(centered) };
-	}, [fallbackSpread, panelWidth, size.width]);
-
-	// 未拖动的面板：同一舰船的多块面板纵向错开；已拖动的面板按拖动结果处理
-	const autoCenters = useMemo(() => {
-		const centers = new Map<string, Point>();
-		const byShip = new Map<string, { key: string; def: PanelDef; shipPoint: Point }[]>();
-		for (const key of Object.keys(panels)) {
-			if (offsets[key]) continue;
-			const { shipId, panelId } = parsePanelKey(key);
-			const token = tokens[shipId];
-			const shipPoint = token ? toScreen(token) : null;
-			const def = PANEL_DEFS.find((item) => item.id === panelId);
-			if (!shipPoint || !def) continue;
-			const list = byShip.get(shipId) ?? [];
-			list.push({ key, def, shipPoint });
-			byShip.set(shipId, list);
-		}
-		for (const list of byShip.values()) {
-			if (list.length === 1) {
-				const item = list[0];
-				const offset = defaultOffsetFor(item.shipPoint, item.def.id);
-				centers.set(item.key, { x: item.shipPoint.x + offset.x, y: item.shipPoint.y + offset.y });
-				continue;
-			}
-			list.sort((a, b) => PANEL_ORDER[a.def.id] - PANEL_ORDER[b.def.id]);
-			const count = list.length;
-			// 以本组舰船纵坐标的中位数为中心展开，避免远端舰船把整组推偏
-			const sorted = list.map((item) => item.shipPoint.y).sort((a, b) => a - b);
-			const base = sorted[Math.floor((count - 1) / 2)];
-			if (stacked) {
-				const stride = panelHeight + STACK_GAP;
-				const top = base - ((count - 1) * stride) / 2;
-				list.forEach((item, index) => {
-					const offset = defaultOffsetFor(item.shipPoint, item.def.id);
-					centers.set(item.key, { x: item.shipPoint.x + offset.x, y: top + index * stride });
-				});
-			} else {
-				const step = fallbackSpread / Math.max(1, count - 1);
-				list.forEach((item, index) => {
-					const offset = defaultOffsetFor(item.shipPoint, item.def.id);
-					centers.set(item.key, {
-						x: item.shipPoint.x + offset.x,
-						y: base + (index - (count - 1) / 2) * step,
-					});
-				});
-			}
-		}
-		return centers;
-	}, [defaultOffsetFor, fallbackSpread, offsets, panelHeight, panels, stacked, toScreen, tokens]);
+	/** 固定偏移：面板永远放在舰船右侧，不因画布边缘换边 */
+	const defaultOffsetFor = useCallback((panelId: PanelId): Point => ({
+		x: panelWidth / 2 + SHIP_GAP,
+		y: DEFAULT_Y[panelId],
+	}), [panelWidth]);
 
 	const layouts = useMemo(() => {
 		const result: PanelLayout[] = [];
@@ -223,12 +158,8 @@ export const CombatHud: React.FC = () => {
 			if (!token || !def) continue;
 			const shipPoint = toScreen(token);
 			if (!shipPoint) continue;
-			const offset = offsets[key] ?? defaultOffsetFor(shipPoint, panelId);
-			const raw = autoCenters.get(key) ?? { x: shipPoint.x + offset.x, y: shipPoint.y + offset.y };
-			const center = {
-				x: clamp(raw.x, minCenterX, maxCenterX),
-				y: clamp(raw.y, minCenterY, maxCenterY),
-			};
+			const offset = offsets[key] ?? defaultOffsetFor(panelId);
+			const center = { x: shipPoint.x + offset.x, y: shipPoint.y + offset.y };
 			result.push({
 				key,
 				shipId,
@@ -248,7 +179,7 @@ export const CombatHud: React.FC = () => {
 			});
 		}
 		return result;
-	}, [autoCenters, defaultOffsetFor, offsets, panelHeight, panelWidth, panels, selectedShipId, toScreen, tokens]);
+	}, [defaultOffsetFor, offsets, panelWidth, panels, selectedShipId, toScreen, tokens]);
 
 	// 面板关闭后焦点若落回 body，交还给对应图标按钮
 	useEffect(() => {
@@ -305,28 +236,10 @@ export const CombatHud: React.FC = () => {
 
 	// 未选中舰船时图标轨回到左下并禁用，避免操作隐藏面板
 	const railShipId = selectedShipId;
-	const railToken = railShipId ? tokens[railShipId] : undefined;
-	const railPoint = railToken ? toScreen(railToken) : null;
-
-	const railCenter = (() => {
-		if (!railPoint || !size.width || !size.height) {
-			return { x: RAIL_WIDTH / 2 + EDGE, y: Math.max(RAIL_HEIGHT / 2 + EDGE, size.height - RAIL_HEIGHT / 2 - EDGE) };
-		}
-		const dir = size.width - railPoint.x >= railPoint.x ? 1 : -1;
-		let x = railPoint.x + dir * RAIL_OFFSET;
-		if (dir > 0) {
-			const clear = RAIL_WIDTH / 2 + RAIL_CLEARANCE;
-			const blocking = layouts.filter((layout) => layout.shipId === railShipId && layout.rect.left < x + clear);
-			if (blocking.length > 0) {
-				const edge = Math.min(...blocking.map((layout) => layout.rect.left)) - clear;
-				x = Math.max(x, edge);
-			}
-		}
-		return {
-			x: clamp(x, RAIL_WIDTH / 2 + 4, Math.max(RAIL_WIDTH / 2 + 4, size.width - RAIL_WIDTH / 2 - 4)),
-			y: clamp(railPoint.y, RAIL_HEIGHT / 2 + 4, Math.max(RAIL_HEIGHT / 2 + 4, size.height - RAIL_HEIGHT / 2 - 4)),
-		};
-	})();
+	const railCenter = {
+		x: RAIL_WIDTH / 2 + 12,
+		y: Math.max(RAIL_HEIGHT / 2 + 12, size.height - RAIL_HEIGHT / 2 - 12),
+	};
 
 	const startDrag = useCallback((event: React.PointerEvent<HTMLDivElement>, layout: PanelLayout) => {
 		if (event.button !== 0) return;
@@ -350,19 +263,14 @@ export const CombatHud: React.FC = () => {
 	const moveDrag = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
 		const drag = dragRef.current;
 		if (!drag || drag.pointerId !== event.pointerId) return;
-		const token = tokens[drag.shipId];
-		const shipPoint = token ? toScreen(token) : null;
-		if (!shipPoint) return;
-		const centerX = drag.baseX + shipPoint.x + event.clientX - drag.startX;
-		const centerY = drag.baseY + shipPoint.y + event.clientY - drag.startY;
-		const x = clamp(centerX, minCenterX, maxCenterX) - shipPoint.x;
-		const y = clamp(centerY, minCenterY, maxCenterY) - shipPoint.y;
+		const x = drag.baseX + event.clientX - drag.startX;
+		const y = drag.baseY + event.clientY - drag.startY;
 		setOffsets((prev) => {
 			const current = prev[drag.key];
 			if (current && Math.abs(current.x - x) < 0.5 && Math.abs(current.y - y) < 0.5) return prev;
 			return { ...prev, [drag.key]: { x, y } };
 		});
-	}, [maxCenterX, maxCenterY, minCenterX, minCenterY, toScreen, tokens]);
+	}, []);
 
 	const endDrag = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
 		const drag = dragRef.current;
@@ -372,32 +280,6 @@ export const CombatHud: React.FC = () => {
 		const target = event.currentTarget;
 		if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
 	}, []);
-
-	// 画布尺寸变化后把已存偏移收回新边界，保证面板仍可见、仍可拖动
-	useEffect(() => {
-		if (!size.width || !size.height) return;
-		setOffsets((prev) => {
-			let changed = false;
-			const next: Record<string, Point> = {};
-			for (const [key, offset] of Object.entries(prev)) {
-				const token = tokens[parsePanelKey(key).shipId];
-				const shipPoint = token ? toScreen(token) : null;
-				if (!shipPoint) {
-					next[key] = offset;
-					continue;
-				}
-				const x = clamp(shipPoint.x + offset.x, minCenterX, maxCenterX) - shipPoint.x;
-				const y = clamp(shipPoint.y + offset.y, minCenterY, maxCenterY) - shipPoint.y;
-				if (Math.abs(x - offset.x) > 0.5 || Math.abs(y - offset.y) > 0.5) {
-					changed = true;
-					next[key] = { x, y };
-				} else {
-					next[key] = offset;
-				}
-			}
-			return changed ? next : prev;
-		});
-	}, [maxCenterX, maxCenterY, minCenterX, minCenterY, size.height, size.width, toScreen, tokens]);
 
 	const renderPanelBody = (layout: PanelLayout) => {
 		switch (layout.panelId) {
