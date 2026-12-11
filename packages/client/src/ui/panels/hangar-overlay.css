@@ -1,0 +1,1077 @@
+/**
+ * hangar-overlay.css - 机库大尺寸工作区
+ *
+ * - 由 ShipPresetSidebarPanel 用 portal 渲染到 body，盖住画布但不锁滚动、不做焦点陷阱，地图其余部分照常可达
+ * - 尺寸 clamp(880px, 90vw, 1680px) x clamp(560px, 84vh, 1040px)；1440px 以下自动缩到 96vw / 88vh，768px 以下单列
+ * - 结构：头部 / 待部署提示条 / 三列（筛选列表 | 预览 | 参数与部署）/ 底部尺寸断点提示
+ * - 列宽用 minmax(0, nfr)，内容一律 min-width:0 + 省略，窄屏不横向溢出
+ * - 配色基线：背景 rgba(7,17,31,.97)，边框 rgba(74,158,255,.4)，主色 #4a9eff，次要 #8ba4c7，数字 Fira Code
+ */
+
+.hangar-overlay {
+	position: fixed;
+	inset: 0;
+	/* 高于顶栏(40)与战斗 HUD(120)，低于通知层(1000000) */
+	z-index: 140;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	pointer-events: none;
+}
+
+.hangar-overlay__frame {
+	pointer-events: auto;
+	display: flex;
+	flex-direction: column;
+	width: clamp(880px, 90vw, 1680px);
+	height: clamp(560px, 84vh, 1040px);
+	max-width: 100%;
+	max-height: 100%;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	background: rgba(7, 17, 31, 0.97);
+	border: 1px solid rgba(74, 158, 255, 0.4);
+	border-radius: 8px;
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(74, 158, 255, 0.08);
+	color: #8ba4c7;
+	font-size: 12px;
+}
+
+/* ====== 待部署最小化：只剩底部提示条，画布落点不被遮挡 ====== */
+
+.hangar-overlay--docked {
+	align-items: flex-end;
+	padding: 0 16px 88px;
+}
+
+.hangar-overlay__frame--docked {
+	width: auto;
+	height: auto;
+	max-width: min(720px, 100%);
+	flex-direction: row;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 6px 12px;
+	border-radius: 6px;
+	font-size: 11px;
+	color: #8ba4c7;
+}
+
+.hangar-overlay__pending-icon {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	color: #4a9eff;
+}
+
+.hangar-overlay__pending-label {
+	flex-shrink: 0;
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 10px;
+	letter-spacing: 0.08em;
+	color: #4a9eff;
+}
+
+/* ====== 头部 ====== */
+
+.hangar-overlay__head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-shrink: 0;
+	min-width: 0;
+	padding: 10px 14px;
+	border-bottom: 1px solid rgba(74, 158, 255, 0.18);
+}
+
+.hangar-overlay__title {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	min-width: 0;
+	flex: 1;
+}
+
+.hangar-overlay__title-label {
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 11px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: #4a9eff;
+}
+
+.hangar-overlay__title-name {
+	font-size: 15px;
+	font-weight: 700;
+	color: #cfe8ff;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hangar-overlay__meta {
+	flex-shrink: 0;
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: #6b8aaa;
+	white-space: nowrap;
+}
+
+.hangar-overlay__close {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	background: transparent;
+	border: 1px solid rgba(74, 158, 255, 0.3);
+	border-radius: 4px;
+	color: #8ba4c7;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.hangar-overlay__close:hover {
+	background: rgba(74, 158, 255, 0.12);
+	border-color: rgba(74, 158, 255, 0.6);
+	color: #cfe8ff;
+}
+
+.hangar-overlay__close:focus-visible {
+	outline: 1px solid #4a9eff;
+	outline-offset: 1px;
+}
+
+/* ====== 待部署提示条 ====== */
+
+.hangar-overlay__pending {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	flex-shrink: 0;
+	min-width: 0;
+	padding: 6px 14px;
+	background: rgba(74, 158, 255, 0.1);
+	border-bottom: 1px solid rgba(74, 158, 255, 0.3);
+	font-size: 11px;
+	color: #cfe8ff;
+}
+
+.hangar-overlay__pending-icon {
+	color: #4a9eff;
+	flex-shrink: 0;
+}
+
+.hangar-overlay__pending-name {
+	font-weight: 700;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hangar-overlay__pending-sep {
+	color: #6b8aaa;
+}
+
+.hangar-overlay__pending-hint {
+	flex: 1 1 220px;
+	min-width: 0;
+	color: #8ba4c7;
+}
+
+.hangar-overlay__pending-cursor {
+	font-family: "Fira Code", "Consolas", monospace;
+	font-variant-numeric: tabular-nums;
+	color: #4a9eff;
+	white-space: nowrap;
+}
+
+.hangar-overlay__pending-cancel {
+	flex-shrink: 0;
+	padding: 2px 8px;
+	background: transparent;
+	border: 1px solid rgba(74, 158, 255, 0.35);
+	border-radius: 4px;
+	color: #8ba4c7;
+	font-size: 11px;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.hangar-overlay__pending-cancel:hover {
+	background: rgba(255, 93, 126, 0.12);
+	border-color: rgba(255, 93, 126, 0.5);
+	color: #ff5d7e;
+}
+
+/* ====== 主体三列 ====== */
+
+.hangar-overlay__body {
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 260px) minmax(0, 1fr) minmax(0, 320px);
+}
+
+.hangar-overlay--compact .hangar-overlay__body {
+	grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+}
+
+.hangar-overlay--single .hangar-overlay__body {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 240px) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.hangar-overlay__col {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	min-height: 0;
+	padding: 10px 12px;
+	overflow: hidden;
+}
+
+.hangar-overlay__col + .hangar-overlay__col {
+	border-left: 1px solid rgba(74, 158, 255, 0.14);
+}
+
+.hangar-overlay--single .hangar-overlay__col + .hangar-overlay__col {
+	border-left: none;
+	border-top: 1px solid rgba(74, 158, 255, 0.14);
+}
+
+/* —— 左列：筛选与船型分组 —— */
+
+.hangar-overlay__filters {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	flex-shrink: 0;
+	min-width: 0;
+}
+
+.hangar-overlay__search-row {
+	display: flex;
+	gap: 6px;
+	min-width: 0;
+}
+
+.hangar-overlay__search {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 1;
+	min-width: 0;
+	height: 26px;
+	padding: 0 8px;
+	background: rgba(10, 18, 28, 0.95);
+	border: 1px solid rgba(74, 158, 255, 0.25);
+	border-radius: 4px;
+	color: #6b8aaa;
+}
+
+.hangar-overlay__search:focus-within {
+	border-color: rgba(74, 158, 255, 0.6);
+	color: #8ba4c7;
+}
+
+.hangar-overlay__search input {
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	background: transparent;
+	border: none;
+	outline: none;
+	color: #cfe8ff;
+	font-size: 12px;
+	font-family: inherit;
+}
+
+.hangar-overlay__search input::placeholder {
+	color: #4d6585;
+}
+
+.hangar-overlay__size-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	min-width: 0;
+}
+
+.hangar-overlay__size-tab {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 22px;
+	padding: 0 8px;
+	background: transparent;
+	border: 1px solid rgba(74, 158, 255, 0.2);
+	border-radius: 4px;
+	color: #8ba4c7;
+	font-size: 11px;
+	font-family: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.hangar-overlay__size-tab:hover {
+	border-color: rgba(74, 158, 255, 0.45);
+	color: #cfe8ff;
+}
+
+.hangar-overlay__size-tab--active {
+	background: rgba(74, 158, 255, 0.16);
+	border-color: rgba(74, 158, 255, 0.55);
+	color: #4a9eff;
+}
+
+.hangar-overlay__size-tab:focus-visible {
+	outline: 1px solid #4a9eff;
+	outline-offset: 1px;
+}
+
+.hangar-overlay__list {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding-right: 2px;
+}
+
+.hangar-overlay__group + .hangar-overlay__group {
+	margin-top: 10px;
+}
+
+.hangar-overlay__group-head {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 2px 4px;
+	background: rgba(7, 17, 31, 0.97);
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 10px;
+	letter-spacing: 0.06em;
+	color: #6b8aaa;
+}
+
+.hangar-overlay__group-head::before {
+	content: "";
+	width: 3px;
+	height: 10px;
+	background: rgba(74, 158, 255, 0.6);
+}
+
+.hangar-overlay__group-count {
+	margin-left: auto;
+	font-variant-numeric: tabular-nums;
+}
+
+.hangar-overlay__row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-width: 0;
+	padding: 4px 6px;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	color: inherit;
+	font-family: inherit;
+	font-size: 12px;
+	text-align: left;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s;
+}
+
+.hangar-overlay__row:hover {
+	background: rgba(74, 158, 255, 0.07);
+}
+
+.hangar-overlay__row--selected {
+	background: rgba(74, 158, 255, 0.15);
+	border-color: rgba(74, 158, 255, 0.4);
+}
+
+.hangar-overlay__row:focus-visible {
+	outline: 1px solid #4a9eff;
+	outline-offset: 1px;
+}
+
+.hangar-overlay__row-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.hangar-overlay__row-name {
+	color: #cfe8ff;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hangar-overlay__row--selected .hangar-overlay__row-name {
+	color: #4a9eff;
+}
+
+.hangar-overlay__row-sub {
+	font-size: 10px;
+	color: #6b8aaa;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hangar-overlay__row-count {
+	flex-shrink: 0;
+	min-width: 18px;
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	color: #8ba4c7;
+}
+
+/* —— 中列：大预览 —— */
+
+.hangar-overlay__preview {
+	position: relative;
+	flex: 1;
+	min-height: 360px;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+}
+
+.hangar-overlay--compact .hangar-overlay__preview {
+	min-height: 320px;
+}
+
+.hangar-overlay__preview-grid {
+	position: absolute;
+	inset: 0;
+	background-image:
+		linear-gradient(rgba(74, 158, 255, 0.06) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(74, 158, 255, 0.06) 1px, transparent 1px);
+	background-size: 24px 24px;
+	pointer-events: none;
+}
+
+.hangar-overlay__preview-axis {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 72%;
+	height: 1px;
+	transform: translate(-50%, -50%);
+	background: linear-gradient(90deg, transparent, rgba(74, 158, 255, 0.16), transparent);
+	pointer-events: none;
+}
+
+.hangar-overlay__preview-caption {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 4px 8px;
+	background: rgba(7, 17, 31, 0.72);
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 10px;
+	color: #6b8aaa;
+	pointer-events: none;
+}
+
+.hangar-overlay__preview-caption span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hangar-overlay__preview-name {
+	flex: 1;
+	color: #cfe8ff;
+	font-family: var(--font-sans-cn, inherit);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.hangar-overlay__preview-placeholder {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 0 24px;
+	text-align: center;
+	font-size: 12px;
+	color: #6b8aaa;
+}
+
+/* —— 右列：参数、挂点、部署 —— */
+
+.hangar-overlay__scroll {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding-right: 2px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.hangar-overlay__section {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.hangar-overlay__section-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 10px;
+	letter-spacing: 0.08em;
+	color: #6b8aaa;
+}
+
+.hangar-overlay__section-title::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: rgba(74, 158, 255, 0.14);
+}
+
+.hangar-overlay__stats {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 4px;
+	min-width: 0;
+}
+
+.hangar-overlay__stat {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+	padding: 4px 7px;
+	background: rgba(10, 18, 28, 0.85);
+	border: 1px solid rgba(74, 158, 255, 0.14);
+	border-radius: 4px;
+}
+
+.hangar-overlay__stat-label {
+	font-size: 10px;
+	color: #6b8aaa;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hangar-overlay__stat-value {
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	color: #cfe8ff;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hangar-overlay__mount {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	padding: 3px 6px;
+	border-radius: 3px;
+	font-size: 11px;
+}
+
+.hangar-overlay__mount:nth-child(odd) {
+	background: rgba(74, 158, 255, 0.04);
+}
+
+.hangar-overlay__mount-id {
+	flex-shrink: 0;
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 10px;
+	color: #6b8aaa;
+}
+
+.hangar-overlay__mount-size {
+	flex-shrink: 0;
+	width: 14px;
+	text-align: center;
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 10px;
+	color: #8ba4c7;
+}
+
+.hangar-overlay__mount-weapon {
+	flex: 1;
+	min-width: 0;
+	color: #cfe8ff;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hangar-overlay__mount-weapon--empty {
+	color: #4d6585;
+}
+
+.hangar-overlay__mount-damage {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
+	color: #8ba4c7;
+	white-space: nowrap;
+}
+
+.hangar-overlay__mount-dot {
+	width: 5px;
+	height: 5px;
+	border-radius: 1px;
+}
+
+.hangar-overlay__empty-note {
+	padding: 6px 2px;
+	font-size: 11px;
+	color: #6b8aaa;
+	line-height: 1.5;
+}
+
+.hangar-overlay__notice {
+	display: flex;
+	gap: 6px;
+	padding: 6px 8px;
+	background: rgba(255, 93, 126, 0.08);
+	border: 1px solid rgba(255, 93, 126, 0.3);
+	border-radius: 4px;
+	font-size: 11px;
+	line-height: 1.5;
+	color: #ffb3c2;
+}
+
+.hangar-overlay__notice svg {
+	flex-shrink: 0;
+	margin-top: 1px;
+}
+
+/* —— 底栏：部署 —— */
+
+.hangar-overlay__footer {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-shrink: 0;
+	min-width: 0;
+	padding: 8px 12px;
+	border-top: 1px solid rgba(74, 158, 255, 0.18);
+}
+
+.hangar-overlay__footer-status {
+	flex: 1;
+	min-width: 0;
+	font-size: 11px;
+	color: #6b8aaa;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hangar-overlay__deploy {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 30px;
+	padding: 0 14px;
+	background: rgba(74, 158, 255, 0.16);
+	border: 1px solid rgba(74, 158, 255, 0.55);
+	border-radius: 4px;
+	color: #4a9eff;
+	font-size: 12px;
+	font-family: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.hangar-overlay__deploy:hover:not(:disabled) {
+	background: rgba(74, 158, 255, 0.26);
+	border-color: rgba(74, 158, 255, 0.8);
+	color: #9ccfff;
+}
+
+.hangar-overlay__deploy--pending {
+	background: rgba(74, 158, 255, 0.3);
+	border-color: #4a9eff;
+	color: #cfe8ff;
+}
+
+.hangar-overlay__deploy:disabled {
+	background: rgba(74, 158, 255, 0.05);
+	border-color: rgba(74, 158, 255, 0.2);
+	color: #4d6585;
+	cursor: not-allowed;
+}
+
+.hangar-overlay__deploy:focus-visible {
+	outline: 1px solid #4a9eff;
+	outline-offset: 2px;
+}
+
+/* ====== 尺寸断点 ======
+ * > 1440px：三列（260 / 自适应 / 320）
+ * 768~1440px：两列（220 / 自适应），参数摘要并入右列底部
+ * <= 768px：单列，列表 240px、预览、参数各占一行
+ */
+
+@media (max-width: 1440px) {
+	.hangar-overlay__frame {
+		width: 96vw;
+		height: 88vh;
+	}
+}
+
+@media (max-width: 900px) {
+	.hangar-overlay {
+		padding: 8px;
+	}
+
+	.hangar-overlay__frame {
+		width: 100%;
+		height: 100%;
+	}
+}
+
+/* 竖向空间不足：预览让位，但不低于 360px 的要求只在三列宽屏生效 */
+@media (max-height: 720px) and (min-width: 901px) {
+	.hangar-overlay__frame {
+		height: 92vh;
+	}
+}
+
+/* ====== 侧栏快速入口（ship-preset-quick） ======
+ * 右栏 232~330px 内的轻量入口：搜索 + 打开机库、最近舰船、选中预览、部署状态与按钮。
+ * 根节点撑满右栏内容区，最近列表独立滚动，不放横向滚动。
+ */
+
+.ship-preset-quick {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	height: 100%;
+	gap: 6px;
+	color: #8ba4c7;
+	font-size: 11px;
+}
+
+.ship-preset-quick__top {
+	display: flex;
+	gap: 6px;
+	flex-shrink: 0;
+	min-width: 0;
+}
+
+.ship-preset-quick__search {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 1;
+	min-width: 0;
+	height: 26px;
+	padding: 0 8px;
+	background: rgba(10, 18, 28, 0.95);
+	border: 1px solid rgba(74, 158, 255, 0.25);
+	border-radius: 4px;
+	color: #6b8aaa;
+}
+
+.ship-preset-quick__search:focus-within {
+	border-color: rgba(74, 158, 255, 0.6);
+	color: #8ba4c7;
+}
+
+.ship-preset-quick__search input {
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	background: transparent;
+	border: none;
+	outline: none;
+	color: #cfe8ff;
+	font-size: 12px;
+	font-family: inherit;
+}
+
+.ship-preset-quick__search input::placeholder {
+	color: #4d6585;
+}
+
+.ship-preset-quick__open {
+	flex-shrink: 0;
+	height: 26px;
+	padding: 0 10px;
+	background: rgba(74, 158, 255, 0.14);
+	border: 1px solid rgba(74, 158, 255, 0.4);
+	border-radius: 4px;
+	color: #4a9eff;
+	font-size: 11px;
+	font-family: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s;
+}
+
+.ship-preset-quick__open:hover {
+	background: rgba(74, 158, 255, 0.24);
+	border-color: rgba(74, 158, 255, 0.7);
+}
+
+.ship-preset-quick__open:focus-visible,
+.ship-preset-quick__deploy:focus-visible,
+.ship-preset-quick__row:focus-visible {
+	outline: 1px solid #4a9eff;
+	outline-offset: 1px;
+}
+
+.ship-preset-quick__list {
+	flex: 0 1 auto;
+	min-height: 0;
+	max-height: 168px;
+	overflow-y: auto;
+	overflow-x: hidden;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.ship-preset-quick__label {
+	padding: 0 2px;
+	font-family: "Fira Code", "Consolas", monospace;
+	font-size: 10px;
+	letter-spacing: 0.06em;
+	color: #6b8aaa;
+}
+
+.ship-preset-quick__row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-width: 0;
+	padding: 4px 6px;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	color: inherit;
+	font-family: inherit;
+	font-size: 12px;
+	text-align: left;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s;
+}
+
+.ship-preset-quick__row:hover {
+	background: rgba(74, 158, 255, 0.07);
+}
+
+.ship-preset-quick__row--selected {
+	background: rgba(74, 158, 255, 0.15);
+	border-color: rgba(74, 158, 255, 0.4);
+}
+
+.ship-preset-quick__row-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.ship-preset-quick__row-name {
+	color: #cfe8ff;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ship-preset-quick__row--selected .ship-preset-quick__row-name {
+	color: #4a9eff;
+}
+
+.ship-preset-quick__row-sub {
+	font-size: 10px;
+	color: #6b8aaa;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ship-preset-quick__empty {
+	padding: 6px 2px;
+	font-size: 11px;
+	color: #6b8aaa;
+	line-height: 1.5;
+}
+
+.ship-preset-quick__preview {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-shrink: 0;
+	min-width: 0;
+	padding: 6px 8px;
+	background: rgba(10, 18, 28, 0.85);
+	border: 1px solid rgba(74, 158, 255, 0.14);
+	border-radius: 4px;
+}
+
+.ship-preset-quick__preview-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.ship-preset-quick__preview-name {
+	color: #cfe8ff;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ship-preset-quick__preview-meta {
+	font-size: 10px;
+	font-family: "Fira Code", "Consolas", monospace;
+	font-variant-numeric: tabular-nums;
+	color: #6b8aaa;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ship-preset-quick__state {
+	flex-shrink: 0;
+	min-height: 0;
+	font-size: 11px;
+	line-height: 1.5;
+}
+
+.ship-preset-quick__state:empty {
+	display: none;
+}
+
+.ship-preset-quick__state--pending {
+	color: #4a9eff;
+}
+
+.ship-preset-quick__state--warn {
+	color: #ffb3c2;
+}
+
+.ship-preset-quick__actions {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	flex-shrink: 0;
+	min-width: 0;
+	margin-top: auto;
+}
+
+.ship-preset-quick__deploy {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	width: 100%;
+	height: 28px;
+	padding: 0 10px;
+	background: rgba(74, 158, 255, 0.16);
+	border: 1px solid rgba(74, 158, 255, 0.55);
+	border-radius: 4px;
+	color: #4a9eff;
+	font-size: 12px;
+	font-family: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.ship-preset-quick__deploy:hover:not(:disabled) {
+	background: rgba(74, 158, 255, 0.26);
+	border-color: rgba(74, 158, 255, 0.8);
+	color: #9ccfff;
+}
+
+.ship-preset-quick__deploy:disabled {
+	background: rgba(74, 158, 255, 0.05);
+	border-color: rgba(74, 158, 255, 0.2);
+	color: #4d6585;
+	cursor: not-allowed;
+}
+
+.ship-preset-quick__deploy--cancel {
+	background: rgba(255, 93, 126, 0.1);
+	border-color: rgba(255, 93, 126, 0.45);
+	color: #ff5d7e;
+}
+
+.ship-preset-quick__deploy--ghost {
+	background: transparent;
+	border-color: rgba(74, 158, 255, 0.22);
+	color: #8ba4c7;
+	font-weight: 400;
+}
+
+.ship-preset-quick__deploy--ghost:hover:not(:disabled) {
+	background: rgba(74, 158, 255, 0.1);
+	color: #cfe8ff;
+}
+
+/* 最小化条必须压过短高屏/窄屏的整框高度规则，否则会盖住画布落点 */
+.hangar-overlay--docked .hangar-overlay__frame--docked {
+	width: auto;
+	height: auto;
+	max-width: min(720px, 100%);
+	max-height: none;
+}

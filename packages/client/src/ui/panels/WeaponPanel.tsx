@@ -51,6 +51,7 @@ interface WeaponStatus {
 	blocked: boolean;
 	cooldown: number;
 	fluxCost: number;
+	specCooldown: number;
 	range: number;
 	minRange: number;
 	arc: number;
@@ -82,6 +83,7 @@ interface WeaponTargetingData {
 
 export interface WeaponPanelProps {
 	canControl?: boolean;
+	shipId?: string;
 }
 
 function formatMountLabel(weapon: { mountId: string; mountDisplayName?: string; mountSize?: string }): string {
@@ -109,18 +111,20 @@ function targetBlockReason(t: TargetInfo): string | null {
 
 type DisabledReason = { text: string; severity: "block" | "hint" } | null;
 
-export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true }) => {
+export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true, shipId: shipIdOverride }) => {
 	const [selectedMountId, setSelectedMountId] = useState<string | null>(null);
 	const setGlobalSelectedWeaponMountId = useUIStore((state) => state.setSelectedWeaponMountId);
 	const [allocations, setAllocations] = useState<Record<string, number>>({});
 	const [filter, setFilter] = useState<FilterMode>("valid");
 	const [controlMode, setControlMode] = useState<"command" | "view">("command");
 	const [isLoading, setIsLoading] = useState(false);
+	const [showStats, setShowStats] = useState(true);
+	const [showArc, setShowArc] = useState(false);
 	const [allWeaponsTargeting, setAllWeaponsTargeting] = useState<Map<string, WeaponTargetingData>>(new Map());
 
 	const { isAvailable, sendAttack, sendDeviation, sendQuery } = useGameAction();
 
-	const ship = useSelectedShip();
+	const ship = useSelectedShip(shipIdOverride);
 	const control = useShipControl(ship);
 	const hasShip = !!(ship && ship.runtime);
 	const canAct = canControl && control.canControl && hasShip && isAvailable();
@@ -161,6 +165,7 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true }) =
 					blocked: state !== "READY" || !!runtime.overloaded,
 					cooldown,
 					fluxCost: weaponSpec.fluxCostPerShot ?? 0,
+					specCooldown: weaponSpec.cooldown ?? 0,
 					range: weaponSpec.range ?? 1000,
 					minRange: weaponSpec.minRange ?? 0,
 					arc: m.arc,
@@ -257,9 +262,15 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true }) =
 		}
 	}, [weapons, selectedMountId]);
 
-	// 同步本地选中到全局 store（渲染器据此高亮射界）
+	// 同步本地选中到全局 store（渲染器据此高亮射界）；卸载时只清理仍属于自己的值
 	useEffect(() => {
 		setGlobalSelectedWeaponMountId(selectedMountId);
+	}, [selectedMountId, setGlobalSelectedWeaponMountId]);
+
+	useEffect(() => () => {
+		if (useUIStore.getState().selectedWeaponMountId === selectedMountId) {
+			setGlobalSelectedWeaponMountId(null);
+		}
 	}, [selectedMountId, setGlobalSelectedWeaponMountId]);
 
 	const currentWeapon = useMemo(
@@ -441,9 +452,24 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true }) =
 	}
 
 	const infoTargeting = currentWeapon ? currentTargeting : undefined;
+	const statRows = [
+		{ label: "射程", value: formatRange(infoWeapon.minRange, infoWeapon.range) },
+		{ label: "射界", value: `${infoWeapon.arc}°` },
+		{ label: "转向", value: `${infoWeapon.facing}°` },
+		{ label: "连射", value: String(infoWeapon.burstCount) },
+		{ label: "伤害", value: String(infoWeapon.damage), key: true },
+		{ label: "每发辐能", value: String(infoWeapon.fluxCost), key: true },
+		{ label: "冷却", value: infoWeapon.cooldown > 0 ? `${infoWeapon.cooldown} 回合` : infoWeapon.specCooldown > 0 ? `装填 ${infoWeapon.specCooldown} 回合` : "无" },
+		{ label: "多目标", value: infoWeapon.multiTarget ? "允许" : "单目标" },
+	].map((row) => (
+		<Box key={row.label} className={`weapon-stat-row${row.key ? " weapon-stat-row--key" : ""}`}>
+			<Text size="1" color="gray">{row.label}</Text>
+			<Text size="1">{row.value}</Text>
+		</Box>
+	));
 
 	return (
-		<Flex className={`weapon-panel weapon-panel--${controlMode}`}>
+		<Flex className={`weapon-panel weapon-panel--${controlMode}${showStats ? " show-stats" : ""}${showArc ? " show-arc" : ""}`}>
 			{/* 列1：按挂载点分组的武器 */}
 			<Box className="weapon-col weapon-col--list">
 				<Flex className="weapon-col__header" align="center" gap="1">
@@ -453,16 +479,18 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true }) =
 						{weapons.filter((w) => !w.blocked).length}/{weapons.length}
 					</Text>
 					<Box className="weapon-col__spacer" />
-					<button
-						type="button"
-						className={`weapon-chip ${controlMode === "view" ? "weapon-chip--active" : ""}`}
-						onClick={() => setControlMode((mode) => (mode === "command" ? "view" : "command"))}
-						aria-pressed={controlMode === "view"}
-						title={controlMode === "command" ? "隐藏指令栏，只查看状态" : "显示开火指令栏"}
-					>
-						{controlMode === "command" ? <Eye size={10} /> : <Zap size={10} />}
-						{controlMode === "command" ? "查看" : "指令"}
-					</button>
+					<Box className="weapon-col__toolbar">
+						<button
+							type="button"
+							className={`weapon-chip ${controlMode === "view" ? "weapon-chip--active" : ""}`}
+							onClick={() => setControlMode((mode) => (mode === "command" ? "view" : "command"))}
+							aria-pressed={controlMode === "view"}
+							title={controlMode === "command" ? "隐藏指令栏，只查看状态" : "显示开火指令栏"}
+						>
+							{controlMode === "command" ? <Eye size={10} /> : <Zap size={10} />}
+							{controlMode === "command" ? "查看" : "指令"}
+						</button>
+					</Box>
 				</Flex>
 				<Box className="weapon-col__content weapon-list">
 					{groupEntries.map((group) => (
@@ -512,46 +540,38 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true }) =
 					<Badge size="1" style={{ color: DAMAGE_TYPE_COLORS[infoWeapon.damageType as keyof typeof DAMAGE_TYPE_COLORS] ?? "#888" }}>
 						{infoWeapon.damageType}
 					</Badge>
+					<Box className="weapon-col__spacer" />
+					<Box className="weapon-col__toolbar">
+						<button
+							type="button"
+							className={`weapon-chip weapon-chip--info weapon-chip--stats ${showStats ? "weapon-chip--active" : ""}`}
+							onClick={() => setShowStats((value) => !value)}
+							aria-pressed={showStats}
+							title={showStats ? "收起参数" : "展开参数"}
+						>
+							参数
+						</button>
+						<button
+							type="button"
+							className={`weapon-chip weapon-chip--info weapon-chip--arc ${showArc ? "weapon-chip--active" : ""}`}
+							onClick={() => setShowArc((value) => !value)}
+							aria-pressed={showArc}
+							title={showArc ? "收起射界示意图" : "展开射界示意图"}
+						>
+							射界图
+						</button>
+					</Box>
 				</Flex>
 				<Box className="weapon-col__content">
-					<Box className="weapon-info__stats">
-						<Box className="weapon-stat-row">
-							<Text size="1" color="gray">射程</Text>
-							<Text size="1">{formatRange(infoWeapon.minRange, infoWeapon.range)}</Text>
-						</Box>
-						<Box className="weapon-stat-row">
-							<Text size="1" color="gray">射界</Text>
-							<Text size="1">{infoWeapon.arc}°</Text>
-						</Box>
-						<Box className="weapon-stat-row">
-							<Text size="1" color="gray">转向</Text>
-							<Text size="1">{infoWeapon.facing}°</Text>
-						</Box>
-						<Box className="weapon-stat-row">
-							<Text size="1" color="gray">连射</Text>
-							<Text size="1">{infoWeapon.burstCount}</Text>
-						</Box>
-						<Box className="weapon-stat-row">
-							<Text size="1" color="gray">伤害</Text>
-							<Text size="1">{infoWeapon.damage}</Text>
-						</Box>
-						<Box className="weapon-stat-row">
-							<Text size="1" color="gray">每发辐能</Text>
-							<Text size="1">{infoWeapon.fluxCost}</Text>
-						</Box>
-						<Box className="weapon-stat-row">
-							<Text size="1" color="gray">冷却</Text>
-							<Text size="1">{infoWeapon.cooldown > 0 ? `${infoWeapon.cooldown} 回合` : "无"}</Text>
-						</Box>
-						<Box className="weapon-stat-row">
-							<Text size="1" color="gray">多目标</Text>
-							<Text size="1">{infoWeapon.multiTarget ? "允许" : "单目标"}</Text>
+					<Box className="weapon-info__section weapon-info__section--stats">
+						<Box className={`weapon-info__stats${showStats ? " weapon-info__stats--open" : ""}`}>
+							{statRows}
 						</Box>
 					</Box>
 
 					{currentWeapon ? (
 						<>
-							<Box className="weapon-info__section">
+							<Box className="weapon-info__section weapon-info__section--arc">
 								<Text size="1" color="gray" className="weapon-info__section-label">射界与象限</Text>
 								<QuadrantDiagram
 									arc={infoWeapon.arc}
@@ -587,21 +607,23 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true }) =
 				<Flex className="weapon-col__header" align="center" gap="1">
 					<Swords size={12} />
 					<Text size="1" weight="bold">目标</Text>
-					<Text size="1" color="gray" className="weapon-col__count">
+					<Text size="1" color="gray" className="weapon-col__count weapon-col__count--targets">
 						{selectedTargetCount}/{currentWeapon?.multiTarget ? "∞" : "1"}，{usedShots}/{burst}
 					</Text>
 					<Box className="weapon-col__spacer" />
-					{(["valid", "all"] as const).map((mode) => (
-						<button
-							key={mode}
-							type="button"
-							className={`weapon-chip ${filter === mode ? "weapon-chip--active" : ""}`}
-							onClick={() => setFilter(mode)}
-							aria-pressed={filter === mode}
-						>
-							{mode === "valid" ? "在射界内" : "全部"}
-						</button>
-					))}
+					<Box className="weapon-col__toolbar">
+						{(["valid", "all"] as const).map((mode) => (
+							<button
+								key={mode}
+								type="button"
+								className={`weapon-chip ${filter === mode ? "weapon-chip--active" : ""}`}
+								onClick={() => setFilter(mode)}
+								aria-pressed={filter === mode}
+							>
+								{mode === "valid" ? "在射界内" : "全部"}
+							</button>
+						))}
+					</Box>
 				</Flex>
 				<Box className="weapon-col__content target-list">
 					{isLoadingTargets && (
@@ -718,6 +740,7 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true }) =
 				) : (
 				<>
 				<Flex direction="column" gap="2" className="weapon-col__content fire-col">
+					<Box className="fire-col__top">
 					<Box className="fire-col__meter" aria-live="polite">
 						<Flex justify="between" align="baseline">
 							<Text size="1" color="gray">分配</Text>
@@ -739,6 +762,7 @@ export const WeaponPanel: React.FC<WeaponPanelProps> = ({ canControl = true }) =
 								预计辐能 +{Math.round(usedShots * currentWeapon.fluxCost)}
 							</Text>
 						)}
+					</Box>
 					</Box>
 
 					<Flex direction="column" gap="1" className="fire-col__actions">

@@ -13,6 +13,7 @@ import { ArrowDown, Pause, Play } from "lucide-react";
 import { useGameLogs, useGameTokens } from "@/state/stores/gameStore";
 import { BattleLogCategory, BATTLE_LOG_CATEGORY_MAP, BattleLogType } from "@vt/data";
 import type { BattleLogEvent } from "@vt/data";
+import "./fixed-sidebar-panels.css";
 import "./combat-log.css";
 
 const RENDER_LIMIT = 300;
@@ -456,51 +457,67 @@ export const CombatLogPanel: React.FC = () => {
 
 	return (
 		<Flex className="combat-log-panel">
-			<Flex align="center" gap="1" className="combat-log-header" wrap="wrap">
-				<Text size="1" weight="bold">日志</Text>
-				<Text size="1" color="gray" className="combat-log-count">
-					{entries.length} 条{filteredEntries.length !== entries.length ? ` / 筛选 ${filteredEntries.length}` : ""}
-				</Text>
-				<Box className="combat-log-spacer" />
-				<button
-					type="button"
-					className={`combat-log-chip ${showOnlyKey ? "combat-log-chip--key" : ""}`}
-					onClick={() => setShowOnlyKey((v) => !v)}
-					aria-pressed={showOnlyKey}
-					title="只看摧毁、过载、回合结算与开局"
-				>
-					关键 {keyCount}
-				</button>
-				{FILTER_CATEGORIES.map((cat) => {
-					const isActive = filter === cat;
-					const meta = cat ? CATEGORY_META[cat] : null;
-					return (
+			<div className="combat-log-head">
+				<div className="combat-log-title-row">
+					<span className="combat-log-title">日志</span>
+					<span className="combat-log-count">
+						{entries.length} 条{filteredEntries.length !== entries.length ? ` / 筛选 ${filteredEntries.length}` : ""}
+					</span>
+					<span className="combat-log-spacer" />
+					{(filter || showOnlyKey) && (
 						<button
-							key={cat ?? "__all__"}
 							type="button"
-							className={`combat-log-chip ${isActive ? "combat-log-chip--active" : ""}`}
-							style={isActive && meta ? { color: meta.color, borderColor: meta.color, background: `${meta.color}1f` } : undefined}
-							onClick={() => setFilter(cat)}
-							aria-pressed={isActive}
+							className="combat-log-link"
+							onClick={() => {
+								setFilter(null);
+								setShowOnlyKey(false);
+							}}
 						>
-							{meta ? meta.label : "全部"}
+							清除筛选
 						</button>
-					);
-				})}
-			</Flex>
+					)}
+				</div>
+				<div className="combat-log-filters" role="group" aria-label="日志分类过滤">
+					<button
+						type="button"
+						className={`combat-log-chip ${showOnlyKey ? "combat-log-chip--key" : ""}`}
+						onClick={() => setShowOnlyKey((v) => !v)}
+						aria-pressed={showOnlyKey}
+						title="只看摧毁、过载、回合结算与开局"
+					>
+						关键 {keyCount}
+					</button>
+					{FILTER_CATEGORIES.map((cat) => {
+						const isActive = filter === cat;
+						const meta = cat ? CATEGORY_META[cat] : null;
+						return (
+							<button
+								key={cat ?? "__all__"}
+								type="button"
+								className={`combat-log-chip ${isActive ? "combat-log-chip--active" : ""}`}
+								style={isActive && meta ? { color: meta.color, borderColor: meta.color, background: `${meta.color}1f` } : undefined}
+								onClick={() => setFilter(cat)}
+								aria-pressed={isActive}
+							>
+								{meta ? meta.label : "全部"}
+							</button>
+						);
+					})}
+				</div>
+			</div>
 
 			<Box ref={listRef} className="combat-log-list" onScroll={handleScroll}>
 				{filteredEntries.length === 0 ? (
-					<Flex className="combat-log-empty" direction="column" align="center" justify="center" gap="2">
-						<Text size="1" color="gray">
+					<div className="combat-log-empty">
+						<span>
 							{logs.length === 0
 								? "暂无日志"
 								: showOnlyKey
-									? "暂无关键事件"
+									? "暂无可高亮的关键事件"
 									: filter
 										? `暂无${CATEGORY_META[filter]?.label ?? ""}记录`
 										: "暂无日志"}
-						</Text>
+						</span>
 						{logs.length > 0 && (filter || showOnlyKey) && (
 							<button
 								type="button"
@@ -513,7 +530,7 @@ export const CombatLogPanel: React.FC = () => {
 								显示全部 {entries.length} 条
 							</button>
 						)}
-					</Flex>
+					</div>
 				) : (
 					filteredEntries.map((entry) => {
 						const log = entry.log;
@@ -521,25 +538,24 @@ export const CombatLogPanel: React.FC = () => {
 						const catColor = CATEGORY_META[cat]?.color ?? "#6b8aaa";
 						const isKey = KEY_EVENT_TYPES.has(log.type);
 						return (
-							<Flex
+							<div
 								key={entry.key}
 								className={`combat-log-entry ${isKey ? `combat-log-entry--key combat-log-entry--${log.type}` : ""}`}
 								style={isKey ? { borderLeftColor: catColor } : undefined}
-								align="start"
 							>
-								<Box className="combat-log-dot" style={{ backgroundColor: catColor }} />
-								<Box className="combat-log-entry__body">
+								<span className="combat-log-dot" style={{ backgroundColor: catColor }} />
+								<div className="combat-log-entry__body">
 									<LogRenderer log={log} tokens={tokens} />
-									{entry.count > 1 && <Text className="combat-log-merged" color="gray">合并 {entry.count} 发</Text>}
-								</Box>
-								<Text size="1" color="gray" className="combat-log-time">{formatTime(log.timestamp)}</Text>
-							</Flex>
+									{entry.count > 1 && <span className="combat-log-merged">合并 {entry.count} 发</span>}
+								</div>
+								<span className="combat-log-time">{formatTime(log.timestamp)}</span>
+							</div>
 						);
 					})
 				)}
 			</Box>
 
-			<Flex className="combat-log-footer" align="center" gap="2">
+			<div className="combat-log-footer">
 				<button
 					type="button"
 					className={`combat-log-follow ${following ? "combat-log-follow--on" : ""}`}
@@ -558,7 +574,7 @@ export const CombatLogPanel: React.FC = () => {
 						回到最新
 					</button>
 				)}
-			</Flex>
+			</div>
 		</Flex>
 	);
 };

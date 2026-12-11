@@ -12,7 +12,6 @@ import { Badge, Box, Flex, IconButton, Text, TextField, Tooltip } from "@radix-u
 import { useSelectedShip } from "@/hooks/useSelectedShip";
 import { useGameAction } from "@/hooks/useGameAction";
 import { useGamePlayerId, useGamePlayers } from "@/state/stores/gameStore";
-import "./battle-panel-row.css";
 import "./ship-info-panel.css";
 
 const QUADRANT_NAMES = ["前", "右前", "右后", "后", "左后", "左前"];
@@ -49,10 +48,11 @@ function useOwnerLabel(ownerId: string | undefined, faction: string | undefined)
 
 export interface ShipInfoPanelProps {
 	canControl?: boolean;
+	shipId?: string;
 }
 
-export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = () => {
-	const ship = useSelectedShip();
+export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = ({ shipId }) => {
+	const ship = useSelectedShip(shipId);
 	const { send, isAvailable } = useGameAction();
 	const playerId = useGamePlayerId();
 	const ownerLabel = useOwnerLabel(ship?.runtime?.ownerId, ship?.runtime?.faction);
@@ -131,10 +131,10 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = () => {
 
 	if (!hasShip || !ship) {
 		return (
-			<Box className="battle-row battle-row--empty">
-				<Info size={16} style={{ color: "#4a6a8a" }} />
-				<Text size="2" color="gray">未选择舰船</Text>
-				<Text size="1" color="gray">在地图上点击舰船查看名称、船体、辐能与护甲</Text>
+			<Box className="si-empty" role="status">
+				<Info size={22} style={{ color: "#4a9eff" }} />
+				<Text className="si-empty__title">未选择舰船</Text>
+				<Text className="si-empty__hint">在战术图上点击一艘舰船，这里会显示船体、辐能与护甲</Text>
 			</Box>
 		);
 	}
@@ -143,101 +143,89 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = () => {
 	const hullFill = hullPct <= 25 ? "si-bar__fill--hull-low" : hullPct <= 50 ? "si-bar__fill--hull-mid" : "si-bar__fill--hull";
 
 	return (
-		<Box className="battle-row">
-			{/* 列 1：身份与状态 */}
-			<Box className="battle-col" style={{ flex: 1.2, minWidth: 148 }}>
-				<Box className="battle-col__header">
-					<Flex align="center" gap="1" style={{ minWidth: 0 }}>
-						<Box className="si-id__dot" style={{ background: factionHex, boxShadow: `0 0 8px ${factionHex}` }} />
-						<Text size="1" weight="bold" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-							{displayName}
-						</Text>
-					</Flex>
+		<Box className="si-panel" data-ship-id={ship.$id}>
+			{/* 身份与状态 */}
+			<Box className="si-cell si-cell--id">
+				<Box className="si-cell__head">
+					<Box className="si-id__dot" style={{ background: factionHex, boxShadow: `0 0 6px ${factionHex}` }} />
+					<Text size="1" weight="bold" className="si-id__name">{displayName}</Text>
 					{canRename && !editing && (
 						<Tooltip content="改名">
-							<IconButton size="1" variant="ghost" onClick={startEdit} aria-label="重命名舰船" style={{ marginLeft: "auto" }}>
+							<IconButton size="1" variant="ghost" className="si-head-btn" onClick={startEdit} aria-label="重命名舰船">
 								<Edit2 size={12} />
 							</IconButton>
 						</Tooltip>
 					)}
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 8px" }}>
-					{editing ? (
-						<Flex className="si-id" direction="column" gap="1">
-							<TextField.Root
-								size="1"
-								autoFocus
-								value={draftName}
-								placeholder="舰船名称"
-								onChange={(e) => setDraftName(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key === "Enter") void saveName();
-									if (e.key === "Escape") { setEditing(false); setDraftName(""); }
-								}}
-							/>
-							<Flex gap="1">
-								<IconButton size="1" variant="soft" color="green" onClick={() => void saveName()} disabled={!draftName.trim() || saving} aria-label="保存名称">
-									<Check size={12} />
-								</IconButton>
-								<IconButton size="1" variant="soft" color="gray" onClick={() => { setEditing(false); setDraftName(""); }} aria-label="取消改名">
-									<X size={12} />
-								</IconButton>
-							</Flex>
+				{editing ? (
+					<Flex className="si-id" direction="column" gap="1">
+						<TextField.Root
+							size="1"
+							autoFocus
+							value={draftName}
+							placeholder="舰船名称"
+							onChange={(e) => setDraftName(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.key === "Enter") void saveName();
+								if (e.key === "Escape") { setEditing(false); setDraftName(""); }
+							}}
+						/>
+						<Flex gap="1">
+							<IconButton size="1" variant="soft" color="green" onClick={() => void saveName()} disabled={!draftName.trim() || saving} aria-label="保存名称">
+								<Check size={12} />
+							</IconButton>
+							<IconButton size="1" variant="soft" color="gray" onClick={() => { setEditing(false); setDraftName(""); }} aria-label="取消改名">
+								<X size={12} />
+							</IconButton>
 						</Flex>
-					) : (
-						<Box className="si-id">
-							<Box className="si-id__meta">
-								<span>{ship.spec.size}</span>
-								<span>{ship.spec.class}</span>
-							</Box>
-							<Box className="si-id__meta">
-								<span>
-									派系 <b>{faction ?? "未知"}</b>
-								</span>
-								<span>
-									归属 <b>{ownerLabel ?? "无"}</b>
-								</span>
-							</Box>
-							<Box className="si-status-bar">
-								{destroyed && (
-									<span className="si-badge si-badge--destroyed">
-										<AlertTriangle size={10} /> 已摧毁
-									</span>
-								)}
-								{overloaded && (
-									<span className="si-badge si-badge--overload">
-										<AlertTriangle size={10} /> 过载
-									</span>
-								)}
-								{venting && (
-									<span className="si-badge si-badge--vent">
-										<Wind size={10} /> 排散中
-									</span>
-								)}
-								{shieldActive && (
-									<span className="si-badge si-badge--shield">
-										护盾 {shieldArc && shieldArc < 360 ? `${shieldArc}°` : "全向"}
-									</span>
-								)}
-								{!destroyed && !overloaded && !venting && !shieldActive && (
-									<span className="si-hint">护盾关闭，武器可用</span>
-								)}
-							</Box>
-							<Text className="si-hint">
-								{destroyed
-									? "无法行动，等待结算"
-									: `${hasMoved ? "已移动" : "未移动"}，${hasFired ? "已开火" : "未开火"}`}
-							</Text>
+					</Flex>
+				) : (
+					<Box className="si-id">
+						<Box className="si-id__meta">
+							<span>{ship.spec.size}</span>
+							<span>{ship.spec.class}</span>
 						</Box>
-					)}
-				</Box>
+						<Box className="si-id__meta">
+							<span>派系 <b>{faction ?? "未知"}</b></span>
+							<span>归属 <b>{ownerLabel ?? "无"}</b></span>
+						</Box>
+						<Box className="si-status-bar">
+							{destroyed && (
+								<span className="si-badge si-badge--destroyed">
+									<AlertTriangle size={10} /> 已摧毁
+								</span>
+							)}
+							{overloaded && (
+								<span className="si-badge si-badge--overload">
+									<AlertTriangle size={10} /> 过载
+								</span>
+							)}
+							{venting && (
+								<span className="si-badge si-badge--vent">
+									<Wind size={10} /> 排散中
+								</span>
+							)}
+							{shieldActive && (
+								<span className="si-badge si-badge--shield">
+									护盾 {shieldArc && shieldArc < 360 ? `${shieldArc}°` : "全向"}
+								</span>
+							)}
+							{!destroyed && !overloaded && !venting && !shieldActive && (
+								<span className="si-hint">护盾关闭，武器可用</span>
+							)}
+						</Box>
+						<Text className="si-hint">
+							{destroyed
+								? "无法行动，等待结算"
+								: `${hasMoved ? "已移动" : "未移动"}，${hasFired ? "已开火" : "未开火"}`}
+						</Text>
+					</Box>
+				)}
 			</Box>
 
-			<Box className="battle-divider" />
-
-			{/* 列 2：船体 */}
-			<Box className="battle-col" style={{ flex: 1, minWidth: 128 }}>
-				<Box className="battle-col__header">
+			{/* 船体 */}
+			<Box className="si-cell">
+				<Box className="si-cell__head">
 					<Anchor size={12} style={{ color: "#2ecc71" }} />
 					<Text size="1" weight="bold">船体</Text>
 					{hullTone && (
@@ -246,7 +234,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = () => {
 						</Badge>
 					)}
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 8px" }}>
+				<Box className="si-cell__body">
 					<Box className="si-block">
 						<Box className="si-block__head">
 							<span className={`si-block__value ${hullTone === "danger" ? "si-block__value--danger" : hullTone === "warn" ? "si-block__value--warn" : ""}`}>
@@ -265,11 +253,9 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = () => {
 				</Box>
 			</Box>
 
-			<Box className="battle-divider" />
-
-			{/* 列 3：辐能 */}
-			<Box className="battle-col" style={{ flex: 1.3, minWidth: 150 }}>
-				<Box className="battle-col__header">
+			{/* 辐能 */}
+			<Box className="si-cell">
+				<Box className="si-cell__head">
 					<Zap size={12} style={{ color: overloaded ? "#e74c3c" : "#ffaa00" }} />
 					<Text size="1" weight="bold">辐能</Text>
 					{overloaded && (
@@ -278,7 +264,7 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = () => {
 						</Badge>
 					)}
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 8px" }}>
+				<Box className="si-cell__body">
 					<Box className="si-block">
 						<Box className="si-block__head">
 							<span className={`si-block__value ${overloaded ? "si-block__value--danger" : pct(fluxTotal) >= 80 ? "si-block__value--warn" : ""}`}>
@@ -313,15 +299,13 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = () => {
 				</Box>
 			</Box>
 
-			<Box className="battle-divider" />
-
-			{/* 列 4：护甲 */}
-			<Box className="battle-col" style={{ flex: 1, minWidth: 116 }}>
-				<Box className="battle-col__header">
+			{/* 护甲 */}
+			<Box className="si-cell">
+				<Box className="si-cell__head">
 					<Text size="1" weight="bold">护甲</Text>
 					<Text size="1" color="gray" style={{ marginLeft: "auto" }}>{armorTotal}/{armorTotalMax}</Text>
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "center", padding: "4px 6px" }}>
+				<Box className="si-cell__body si-cell__body--armor">
 					{armor.length === 6 ? (
 						<>
 							<Box className="si-armor">
@@ -367,27 +351,23 @@ export const ShipInfoPanel: React.FC<ShipInfoPanelProps> = () => {
 				</Box>
 			</Box>
 
-			<Box className="battle-divider" />
-
-			{/* 列 5：坐标 */}
-			<Box className="battle-col" style={{ flex: 0.85, minWidth: 96 }}>
-				<Box className="battle-col__header">
+			{/* 位置 */}
+			<Box className="si-cell">
+				<Box className="si-cell__head">
 					<Text size="1" weight="bold">位置</Text>
 					{!isAvailable() && <Text size="1" color="gray" style={{ marginLeft: "auto" }}>离线</Text>}
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 8px" }}>
+				<Box className="si-cell__body">
 					<Box className="si-coord">
 						<Box className="si-coord__row"><span>朝向</span><span>{headingDeg}°</span></Box>
 						<Box className="si-coord__row"><span>X</span><span>{posX}</span></Box>
 						<Box className="si-coord__row"><span>Y</span><span>{posY}</span></Box>
-						<Box className="si-coord__actions">
-							<Tooltip content={copied ? "已复制" : "复制朝向与坐标"}>
-								<IconButton size="1" variant="ghost" onClick={() => void copyCoords()} aria-label="复制坐标">
-									{copied ? <Check size={12} style={{ color: "#2ecc71" }} /> : <Copy size={12} />}
-								</IconButton>
-							</Tooltip>
-						</Box>
 					</Box>
+					<Tooltip content={copied ? "已复制" : "复制朝向与坐标"}>
+						<IconButton size="1" variant="ghost" onClick={() => void copyCoords()} aria-label="复制坐标">
+							{copied ? <Check size={12} style={{ color: "#2ecc71" }} /> : <Copy size={12} />}
+						</IconButton>
+					</Tooltip>
 				</Box>
 			</Box>
 		</Box>

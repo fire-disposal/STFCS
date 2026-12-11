@@ -10,7 +10,6 @@ import {
 } from "@/state/stores/gameStore";
 import { useSocketRoom } from "@/network";
 import { notify } from "@/ui/shared/Notification";
-import type { TabConfig } from "@/ui/panels/BattlePanel";
 import {
 	Box,
 	Flex,
@@ -27,22 +26,14 @@ import {
 	Users,
 	CheckCircle,
 	XCircle,
-	Info,
-	Move,
-	Crosshair,
-	Shield,
 	Monitor,
 	MousePointer2,
 	KeyRound,
 } from "lucide-react";
-import React, { useState, useMemo, useRef } from "react";
+import React, { useState, useRef } from "react";
 import type { SocketNetworkManager } from "@/network";
 import { ErrorBoundary } from "@/ui/shared/ErrorBoundary";
-import BattlePanel from "@/ui/panels/BattlePanel";
-import ShipInfoPanel from "@/ui/panels/ShipInfoPanel";
-import MovementPanel from "@/ui/panels/MovementPanel";
-import WeaponPanel from "@/ui/panels/WeaponPanel";
-import ShieldPanel from "@/ui/panels/ShieldPanel";
+import CombatHud from "@/ui/panels/CombatHud";
 import TopBar from "@/ui/panels/TopBar";
 import RightSidebar from "@/ui/panels/RightSidebar";
 import { useGameAction } from "@/hooks/useGameAction";
@@ -220,38 +211,6 @@ export const GamePage: React.FC<GamePageProps> = ({ networkManager, onLeaveRoom 
 	const currentPlayer = playerId ? players[playerId] : undefined;
 	const isHost = currentPlayer?.role === "HOST" || gameState?.ownerId === playerId;
 
-	// 底部栏仅保留核心战斗Tab
-	const tabs: TabConfig[] = useMemo(() => [
-		{
-			id: "ship-info",
-			label: "舰船信息",
-			icon: <Info size={14} />,
-			component: <ShipInfoPanel />,
-			enabled: true,
-		},
-		{
-			id: "movement",
-			label: "移动控制",
-			icon: <Move size={14} />,
-			component: <MovementPanel canControl={true} />,
-			enabled: true,
-		},
-		{
-			id: "weapon",
-			label: "武器火控",
-			icon: <Crosshair size={14} />,
-			component: <WeaponPanel canControl={true} />,
-			enabled: true,
-		},
-		{
-			id: "shield",
-			label: "护盾管理",
-			icon: <Shield size={14} />,
-			component: <ShieldPanel canControl={true} />,
-			enabled: true,
-		},
-	], []);
-
 	if (!gameState || !roomId) {
 		return (
 			<Box style={{
@@ -291,36 +250,35 @@ export const GamePage: React.FC<GamePageProps> = ({ networkManager, onLeaveRoom 
 				}}
 			/>
 
-			<div className="game-shell__main">
-				<div className="game-shell__stage" id="game-wrap">
-					<PixiCanvas
-						onOverlaySetup={setOverlayHandlers}
-						overlayClientRef={overlayClientRef}
-					/>
-					<OverlayToolbar
-						onClearMyAnnotations={() => overlayClientRef.current?.sendClear("player", playerId ?? undefined)}
-					/>
-					<DicePanel />
-					{tokenCount === 0 && (
-						<div className="game-shell__empty" role="status" aria-live="polite">
-							<Text size="2" weight="bold">
-								{gameState.battleResult ? "战场已清空" : "战场暂无舰船"}
-							</Text>
-							<Text size="1">
-								{gameState.battleResult
-									? "本局已结案，可在顶栏存档继续新一场推演"
-									: "从右侧预设面板选择舰船，部署到战场上"}
-							</Text>
-						</div>
-					)}
-				</div>
+			<div className="game-shell__body">
+					<div className="game-shell__stage" id="game-wrap">
+						<PixiCanvas
+							onOverlaySetup={setOverlayHandlers}
+							overlayClientRef={overlayClientRef}
+						/>
+						<OverlayToolbar
+							onClearMyAnnotations={() => overlayClientRef.current?.sendClear("player", playerId ?? undefined)}
+						/>
+						<DicePanel />
+						<CombatHud />
+						{tokenCount === 0 && (
+							<div className="game-shell__empty" role="status" aria-live="polite">
+								<Text size="2" weight="bold">
+									{gameState.battleResult ? "战场已清空" : "战场暂无舰船"}
+								</Text>
+								<Text size="1">
+									{gameState.battleResult
+										? "本局已结案，可在顶栏存档继续新一场推演"
+										: "从右侧预设面板选择舰船，部署到战场上"}
+								</Text>
+							</div>
+						)}
+					</div>
 
 				<aside className="game-shell__side" aria-label="侧栏面板">
 					<RightSidebar networkManager={networkManager} />
 				</aside>
 			</div>
-
-			<BattlePanel tabs={tabs} />
 
 			<Dialog.Root open={showPlayerRoster} onOpenChange={setShowPlayerRoster}>
 				<Dialog.Content style={{ maxWidth: 460 }}>

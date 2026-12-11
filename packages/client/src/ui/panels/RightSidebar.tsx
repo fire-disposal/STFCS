@@ -1,22 +1,17 @@
 /**
- * RightSidebar - 右侧栏组件
+ * RightSidebar - 单列全高右侧栏
  *
  * 结构：
- * - 上侧栏：视图控制 + 战斗日志（Tab切换，横向显示）
- * - 中部拖动分隔条：上下区块比例可调
- * - 下侧栏：舰船预设 + 现实修改 + DM控制（Tab切换，仅HOST可见修改和DM控制）
+ * - 一个头部条承载视图 / 日志 / 预设 / 修改 / DM，未激活项只留图标，激活项展开名称
+ * - 内容区只放当前 Tab，占满剩余高度，由面板内部滚动
+ * - 收起后变成 44px 图标轨（与战斗 HUD 图标轨同尺寸），点图标直接展开到对应 Tab
  *
- * 断点（与 right-sidebar.css 保持一致）：
- * - ≥1280px：宽 22vw（208~280px），上下区块高度以拖动比例记忆
- * - <1280px：宽 200px 紧凑模式
- * - <1100px：默认整栏折叠为图标栏（宽 40px），由用户手动展开
- *
- * 窄屏手动展开时侧栏以浮层覆盖画布，不挤压视口。
- * 当前 Tab 与折叠状态记在 uiStore（store 即可跨重渲染/切换布局保持，成本最低）。
+ * 当前 Tab 与折叠状态记在 uiStore，跨重渲染保持。
+ * 窄屏不自动折叠；侧栏在文档流内，不参与 HUD 的浮层层级。
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eye, FileText, Rocket, Edit, Crown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import React, { useCallback, useId, useMemo, useRef } from "react";
+import { Eye, FileText, Rocket, Edit, Crown, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Tooltip } from "@radix-ui/themes";
 import { CollapsiblePanel, type TabConfig } from "@/ui/shared/CollapsiblePanel";
 import { ViewControlSidebarPanel } from "./ViewControlSidebarPanel";
@@ -33,15 +28,6 @@ interface RightSidebarProps {
 	networkManager: SocketNetworkManager;
 }
 
-/** 窄屏断点：与 CSS 媒体查询一致 */
-const NARROW_QUERY = "(max-width: 1100px)";
-
-/** 上下区块最小高度（px），保证 Tab 头部与少量内容可读 */
-const MIN_SECTION_HEIGHT = 72;
-const DEFAULT_UPPER_RATIO = 0.5;
-const MIN_UPPER_RATIO = 0.25;
-const MAX_UPPER_RATIO = 0.75;
-
 export const RightSidebar: React.FC<RightSidebarProps> = ({
 	networkManager,
 }) => {
@@ -50,205 +36,122 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
 	const gameState = useGameState();
 	const isHost = currentPlayer?.role === "HOST" || gameState?.ownerId === playerId;
 
-	const savedUpperTab = useUIStore((state) => state.rightSidebarUpperTab);
-	const savedLowerTab = useUIStore((state) => state.rightSidebarLowerTab);
-	const savedCollapsed = useUIStore((state) => state.rightSidebarCollapsed);
-	const savedUpperRatio = useUIStore((state) => state.rightSidebarUpperRatio);
-	const setActiveRightTab = useUIStore((state) => state.setActiveRightTab);
-	const setRightSidebarCollapsed = useUIStore((state) => state.setRightSidebarCollapsed);
-	const setRightSidebarUpperRatio = useUIStore((state) => state.setRightSidebarUpperRatio);
+	const activeTab = useUIStore((state) => state.rightSidebarTab);
+	const collapsed = useUIStore((state) => state.rightSidebarCollapsed);
+	const setActiveTab = useUIStore((state) => state.setRightSidebarTab);
+	const setCollapsed = useUIStore((state) => state.setRightSidebarCollapsed);
 
-	const upperRef = useRef<HTMLDivElement>(null);
-	const lowerRef = useRef<HTMLDivElement>(null);
-	const dragRef = useRef<{ startY: number; total: number; upper: number } | null>(null);
-	const [dragging, setDragging] = useState(false);
+	const panelId = `right-sidebar-${useId().replace(/:/g, "")}`;
 
-	// 窄屏默认折叠；手动展开后由 CSS 改为浮层覆盖画布
-	const [viewportCollapsed, setViewportCollapsed] = useState<boolean>(
-		() => typeof window !== "undefined" && !window.matchMedia(NARROW_QUERY).matches,
-	);
-	useEffect(() => {
-		const media = window.matchMedia(NARROW_QUERY);
-		const sync = () => setViewportCollapsed(!media.matches);
-		media.addEventListener("change", sync);
-		window.addEventListener("resize", sync);
-		return () => {
-			media.removeEventListener("change", sync);
-			window.removeEventListener("resize", sync);
-		};
-	}, []);
-
-	const railCollapsed = savedCollapsed && viewportCollapsed;
-
-	const upperTabs: TabConfig[] = useMemo(() => [
+	const tabs: TabConfig[] = useMemo(() => [
+		{
+			id: "ship-preset",
+			label: "预设",
+			icon: <Rocket size={15} />,
+			component: <ShipPresetSidebarPanel networkManager={networkManager} />,
+			enabled: true,
+		},
 		{
 			id: "view-control",
 			label: "视图",
-			icon: <Eye size={14} />,
+			icon: <Eye size={15} />,
 			component: <ViewControlSidebarPanel />,
 			enabled: true,
 		},
 		{
 			id: "combat-log",
 			label: "日志",
-			icon: <FileText size={14} />,
+			icon: <FileText size={15} />,
 			component: <CombatLogPanel />,
-			enabled: true,
-		},
-	], []);
-
-	const lowerTabs: TabConfig[] = useMemo(() => [
-		{
-			id: "ship-preset",
-			label: "预设",
-			icon: <Rocket size={14} />,
-			component: (
-				<ShipPresetSidebarPanel
-					networkManager={networkManager}
-				/>
-			),
 			enabled: true,
 		},
 		{
 			id: "reality-edit",
 			label: "修改",
-			icon: <Edit size={14} />,
+			icon: <Edit size={15} />,
 			component: <RealityEditSidebarPanel />,
 			enabled: Boolean(isHost),
 		},
 		{
 			id: "dm-control",
-			label: "DM控制",
-			icon: <Crown size={14} />,
-			component: (
-				<DMControlSidebarPanel />
-			),
+			label: "DM",
+			icon: <Crown size={15} />,
+			component: <DMControlSidebarPanel />,
 			enabled: Boolean(isHost),
 		},
 	], [networkManager, isHost]);
 
-	const handleCollapsedToggle = useCallback(() => {
-		setViewportCollapsed(false);
-		setRightSidebarCollapsed(!savedCollapsed);
-	}, [savedCollapsed, setRightSidebarCollapsed]);
+	// 已访问的 Tab 保持挂载，切换不丢搜索词、滚动位置与日志跟随状态；内容区只显示当前项且不滚动
+	const visitedRef = useRef(new Set<string>());
+	const enabledTabs = tabs.filter((tab) => tab.enabled !== false);
+	const safeTab = enabledTabs.some((tab) => tab.id === activeTab)
+		? activeTab
+		: enabledTabs[0]?.id ?? "";
+	visitedRef.current.add(safeTab);
 
-	// 拖动分隔条调整上下比例
-	const handleDragStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-		const upper = upperRef.current;
-		const lower = lowerRef.current;
-		if (!upper || !lower) return;
-		event.preventDefault();
-		const upperRect = upper.getBoundingClientRect();
-		const total = upperRect.height + lower.getBoundingClientRect().height + 8;
-		dragRef.current = { startY: event.clientY, total, upper: upperRect.height };
-		setDragging(true);
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-	}, []);
+	const expandTo = useCallback((tabId: string) => {
+		setActiveTab(tabId);
+		setCollapsed(false);
+	}, [setActiveTab, setCollapsed]);
 
-	const handleDragMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-		const drag = dragRef.current;
-		if (!drag) return;
-		const raw = (drag.upper + event.clientY - drag.startY) / drag.total;
-		const minRatio = Math.min(MIN_UPPER_RATIO, MIN_SECTION_HEIGHT / drag.total);
-		const maxRatio = Math.max(MAX_UPPER_RATIO, 1 - MIN_SECTION_HEIGHT / drag.total);
-		const next = Math.round(Math.min(maxRatio, Math.max(minRatio, raw)) * 100) / 100;
-		if (next !== savedUpperRatio) setRightSidebarUpperRatio(next);
-	}, [savedUpperRatio, setRightSidebarUpperRatio]);
+	const toggleCollapsed = useCallback(() => {
+		setCollapsed(!collapsed);
+	}, [collapsed, setCollapsed]);
 
-	const handleDragEnd = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-		if (!dragRef.current) return;
-		dragRef.current = null;
-		setDragging(false);
-		const target = event.currentTarget as HTMLElement;
-		if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
-	}, []);
-
-	const resetRatio = useCallback(() => {
-		setRightSidebarUpperRatio(DEFAULT_UPPER_RATIO);
-	}, [setRightSidebarUpperRatio]);
-
-	const railExtra = (
-		<Tooltip content={railCollapsed ? "展开侧栏" : "折叠为图标栏"}>
+	const toggleButton = (
+		<Tooltip content={collapsed ? "展开侧栏" : "收起为图标轨"}>
 			<button
 				type="button"
-				className="right-sidebar__rail-btn"
-				aria-label={railCollapsed ? "展开侧栏" : "折叠为图标栏"}
-				aria-expanded={!railCollapsed}
-				onClick={handleCollapsedToggle}
+				className="right-sidebar__rail-btn right-sidebar__toggle"
+				aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
+				aria-expanded={!collapsed}
+				onClick={toggleCollapsed}
 			>
-				{railCollapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+				{collapsed ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}
 			</button>
 		</Tooltip>
 	);
 
-	const upperRatioStyle = { "--right-sidebar-upper-ratio": String(savedUpperRatio) } as React.CSSProperties;
-
-	if (railCollapsed) {
+	if (collapsed) {
 		return (
 			<div className="right-sidebar right-sidebar--rail">
-				<div className="right-sidebar__rail-head">{railExtra}</div>
-				<div className="right-sidebar__rail-group">
-					<CollapsiblePanel
-						direction="vertical"
-						tabs={upperTabs}
-						activeTab={savedUpperTab}
-						onTabChange={(tabId) => setActiveRightTab("upper", tabId)}
-						collapsed
-						showTabWhenCollapsed
-						iconOnlyWhenCollapsed
-					/>
-				</div>
-				<div className="right-sidebar__rail-group">
-					<CollapsiblePanel
-						direction="vertical"
-						tabs={lowerTabs}
-						activeTab={savedLowerTab}
-						onTabChange={(tabId) => setActiveRightTab("lower", tabId)}
-						collapsed
-						showTabWhenCollapsed
-						iconOnlyWhenCollapsed
-					/>
+				{toggleButton}
+				<div className="right-sidebar__rail-tabs" role="tablist" aria-orientation="vertical" aria-label="侧栏面板">
+					{enabledTabs.map((tab) => {
+						const selected = tab.id === safeTab;
+						return (
+							<Tooltip key={tab.id} content={tab.label}>
+								<button
+									type="button"
+									role="tab"
+									id={`${panelId}-tab-${tab.id}`}
+									aria-selected={selected}
+									aria-controls={`${panelId}-panel-${tab.id}`}
+									tabIndex={selected ? 0 : -1}
+									aria-label={tab.label}
+									className={`right-sidebar__rail-tab ${selected ? "right-sidebar__rail-tab--active" : ""}`}
+									onClick={() => expandTo(tab.id)}
+								>
+									{tab.icon}
+								</button>
+							</Tooltip>
+						);
+					})}
 				</div>
 			</div>
 		);
 	}
 
 	return (
-		<div
-			className={`right-sidebar ${dragging ? "right-sidebar--dragging" : ""} ${viewportCollapsed ? "right-sidebar--expanded" : ""}`}
-			style={upperRatioStyle}
-		>
-			<div ref={upperRef} className="right-sidebar__upper">
-				<CollapsiblePanel
-					direction="vertical"
-					tabs={upperTabs}
-					activeTab={savedUpperTab}
-					onTabChange={(tabId) => setActiveRightTab("upper", tabId)}
-					headerExtra={railExtra}
-				/>
-			</div>
-
-			<div
-				className="right-sidebar__split"
-				role="separator"
-				aria-orientation="horizontal"
-				aria-label="调整上下区块高度"
-				title="拖动调整上下比例，双击复位"
-				onPointerDown={handleDragStart}
-				onPointerMove={handleDragMove}
-				onPointerUp={handleDragEnd}
-				onPointerCancel={handleDragEnd}
-				onDoubleClick={resetRatio}
+		<div className="right-sidebar">
+			<CollapsiblePanel
+				tabs={tabs}
+				activeTab={safeTab}
+				visitedTabs={visitedRef.current}
+				onTabChange={setActiveTab}
+				idBase={panelId}
+				headerExtra={toggleButton}
 			/>
-
-			<div ref={lowerRef} className="right-sidebar__lower">
-				<CollapsiblePanel
-					direction="vertical"
-					tabs={lowerTabs}
-					activeTab={savedLowerTab}
-					onTabChange={(tabId) => setActiveRightTab("lower", tabId)}
-				/>
-			</div>
 		</div>
 	);
 };

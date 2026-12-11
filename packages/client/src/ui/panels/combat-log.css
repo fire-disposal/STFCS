@@ -1,54 +1,114 @@
 /**
- * 战斗日志面板样式
- * 头部过滤 + 滚动列表（最新在下）+ 底部跟随控制
+ * 战斗日志面板样式（固定右栏，单列全高）
+ *
+ * 结构：头部（标题 + 计数 + 过滤，固定） / 列表（填满剩余高度，独立滚动） / 底栏（跟随控制，固定）
+ * 232~330px 宽度下：过滤条横向滚动而不是换行撑高头部，字号 10~11px 与 Fira Code 数字
  */
 
 .combat-log-panel {
 	display: flex;
 	flex-direction: column;
-	height: 100%;
+	flex: 1;
 	min-height: 0;
-	background: rgba(10, 30, 50, 0.3);
-	position: relative;
+	height: 100%;
+	background: transparent;
 	overflow: hidden;
+	color: #8ba4c7;
+	font-size: 11px;
 }
 
-.combat-log-header {
-	border-bottom: 1px solid rgba(43, 66, 97, 0.4);
+/* ====== 头部 ====== */
+
+.combat-log-head {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
 	flex-shrink: 0;
-	min-height: 30px;
-	padding: 3px 8px;
-	row-gap: 2px;
+	padding-bottom: 5px;
+	border-bottom: 1px solid rgba(43, 66, 97, 0.45);
+}
+
+.combat-log-title-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.combat-log-title {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: #cfe8ff;
+	white-space: nowrap;
 }
 
 .combat-log-count {
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
 	font-size: 10px;
+	font-family: "Fira Code", monospace;
+	font-variant-numeric: tabular-nums;
+	color: #6b8aaa;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .combat-log-spacer {
+	display: block;
 	flex: 1;
 	min-width: 0;
 }
 
+.combat-log-link {
+	background: none;
+	border: none;
+	padding: 0;
+	font-size: 10px;
+	color: #4a9eff;
+	cursor: pointer;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.combat-log-link:hover {
+	color: #cfe8ff;
+	text-decoration: underline;
+}
+
+/* 过滤条：单行横向滚动，不换行撑高 */
+.combat-log-filters {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	min-width: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	padding-bottom: 1px;
+}
+
+.combat-log-filters::-webkit-scrollbar {
+	display: none;
+}
+
 /* ====== 过滤按钮 ====== */
+
 .combat-log-chip {
 	display: inline-flex;
 	align-items: center;
 	gap: 3px;
 	background: transparent;
-	border: 1px solid rgba(43, 66, 97, 0.5);
+	border: 1px solid rgba(43, 66, 97, 0.55);
 	color: rgba(180, 195, 215, 0.72);
 	border-radius: 8px;
 	padding: 0 6px;
-	height: 16px;
+	height: 17px;
 	font-size: 10px;
-	line-height: 14px;
+	line-height: 15px;
 	cursor: pointer;
 	flex-shrink: 0;
 	white-space: nowrap;
-	transition: background 0.15s, color 0.15s, border-color 0.15s;
+	transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
 
 .combat-log-chip:hover {
@@ -58,7 +118,8 @@
 
 .combat-log-chip:focus-visible,
 .combat-log-follow:focus-visible,
-.combat-log-jump:focus-visible {
+.combat-log-jump:focus-visible,
+.combat-log-link:focus-visible {
 	outline: 1px solid #4a9eff;
 	outline-offset: 1px;
 }
@@ -77,36 +138,43 @@
 	background: rgba(243, 156, 18, 0.12);
 }
 
-/* ====== 列表 ====== */
+/* ====== 列表：填满剩余高度，独立滚动 ====== */
+
 .combat-log-list {
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
 	overflow-x: hidden;
 	scrollbar-width: thin;
-	scrollbar-color: rgba(43, 66, 97, 0.4) transparent;
+	scrollbar-color: rgba(74, 158, 255, 0.3) transparent;
 	padding: 2px 0;
+	overscroll-behavior: contain;
 }
 
 .combat-log-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
 	height: 100%;
-	min-height: 60px;
+	min-height: 80px;
 	padding: 16px 12px;
 	text-align: center;
-	opacity: 0.75;
+	color: #6b8aaa;
+	font-size: 11px;
 }
 
 .combat-log-entry {
 	display: flex;
 	align-items: flex-start;
 	gap: 5px;
-	padding: 2px 8px;
-	border-bottom: 1px solid rgba(43, 66, 97, 0.12);
+	padding: 2px 6px 2px 4px;
+	border-bottom: 1px solid rgba(43, 66, 97, 0.14);
 	border-left: 2px solid transparent;
 	transition: background 0.1s;
-	min-height: 20px;
 	font-size: 11px;
-	line-height: 1.4;
+	line-height: 1.45;
 }
 
 .combat-log-entry:hover {
@@ -139,6 +207,7 @@
 }
 
 .combat-log-entry__body {
+	display: block;
 	flex: 1;
 	min-width: 0;
 	word-break: break-word;
@@ -146,17 +215,24 @@
 
 .combat-log-entry__body .rt-Text {
 	font-size: 11px;
-	line-height: 1.4;
+	line-height: 1.45;
+}
+
+.combat-log-num {
+	font-family: "Fira Code", monospace;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
 }
 
 .combat-log-merged {
 	margin-left: 4px;
 	font-size: 10px;
-	opacity: 0.7;
+	color: #6b8aaa;
 	font-variant-numeric: tabular-nums;
 }
 
 .combat-log-dot {
+	display: block;
 	width: 5px;
 	height: 5px;
 	border-radius: 50%;
@@ -167,19 +243,23 @@
 .combat-log-time {
 	flex-shrink: 0;
 	font-size: 10px;
+	font-family: "Fira Code", monospace;
 	line-height: 15px;
-	opacity: 0.45;
+	color: #4a5a6a;
 	font-variant-numeric: tabular-nums;
 	padding-top: 1px;
 }
 
-/* ====== 底部跟随控制 ====== */
+/* ====== 底栏：跟随控制常驻 ====== */
+
 .combat-log-footer {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	flex-shrink: 0;
-	min-height: 22px;
-	padding: 2px 8px;
-	border-top: 1px solid rgba(43, 66, 97, 0.35);
-	background: rgba(10, 30, 50, 0.55);
+	min-height: 26px;
+	padding-top: 5px;
+	border-top: 1px solid rgba(43, 66, 97, 0.45);
 }
 
 .combat-log-follow,
@@ -187,17 +267,17 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 3px;
-	height: 16px;
+	height: 17px;
 	padding: 0 6px;
 	font-size: 10px;
-	line-height: 14px;
+	line-height: 15px;
 	color: rgba(180, 195, 215, 0.7);
 	background: transparent;
-	border: 1px solid rgba(43, 66, 97, 0.5);
+	border: 1px solid rgba(43, 66, 97, 0.55);
 	border-radius: 8px;
 	cursor: pointer;
 	flex-shrink: 0;
-	transition: background 0.15s, color 0.15s;
+	transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
 
 .combat-log-follow:hover,
@@ -214,8 +294,11 @@
 .combat-log-unread {
 	font-size: 10px;
 	color: #f39c12;
+	font-family: "Fira Code", monospace;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .combat-log-jump {

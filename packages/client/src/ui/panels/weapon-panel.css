@@ -1,15 +1,17 @@
 /**
  * 武器火控面板样式
- * 四列：挂载分组武器 | 参数与射界 | 目标与发数 | 指令
- * 每个面板是独立滚动列，开火按钮固定在指令列底部。
+ * 宽布局（≥820px）：四列，挂载分组武器 | 参数与射界 | 目标与发数 | 指令
+ * 窄布局（浮层 560×340）：两列，武器列表 + 指令固定在左侧，右列参数/目标分区堆叠，
+ * 开火按钮固定在左侧底部。列宽由容器查询驱动，不依赖视口。
  */
 
 .weapon-panel {
+	container-type: inline-size;
 	display: flex;
 	flex-direction: row;
 	gap: var(--space-2);
 	height: 100%;
-	min-height: 180px;
+	min-height: 0;
 	min-width: 0;
 	padding: 4px;
 	background: rgba(13, 40, 71, 0.6);
@@ -18,8 +20,13 @@
 }
 
 .weapon-panel--empty {
+	flex-direction: column;
 	opacity: 0.6;
-	padding: 8px 12px;
+	min-height: 0;
+	padding: 12px;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
 }
 
 /* ====== 通用列样式 ====== */
@@ -35,10 +42,11 @@
 
 .weapon-col__header {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 4px;
 	padding: 3px 8px;
-	min-height: 26px;
+	min-height: 24px;
 	flex-shrink: 0;
 	font-size: 11px;
 	font-weight: bold;
@@ -49,6 +57,14 @@
 
 .weapon-col__count {
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.weapon-col__toolbar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
 }
 
 .weapon-col__spacer {
@@ -70,22 +86,22 @@
 /* ====== 列宽度比例 ====== */
 .weapon-col--list {
 	flex: 1;
-	min-width: 92px;
+	min-width: 0;
 }
 
 .weapon-col--info {
 	flex: 1.9;
-	min-width: 140px;
+	min-width: 0;
 }
 
 .weapon-col--targets {
 	flex: 1.8;
-	min-width: 150px;
+	min-width: 0;
 }
 
 .weapon-col--fire {
 	flex: 0 0 76px;
-	min-width: 76px;
+	min-width: 0;
 }
 
 /* ====== 列1：按挂载分组的武器 ====== */
@@ -274,7 +290,7 @@
 
 .weapon-info__stats {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
 	column-gap: 10px;
 }
 
@@ -299,6 +315,7 @@
 	flex-direction: column;
 	gap: 2px;
 	padding-top: 4px;
+	min-width: 0;
 }
 
 .weapon-info__section-label {
@@ -493,6 +510,8 @@
 
 .target-row__alloc {
 	padding: 0 2px 0 16px;
+	flex-wrap: nowrap;
+	min-width: 0;
 }
 
 .target-row__shots {
@@ -570,8 +589,16 @@
 	transition: width 0.15s ease;
 }
 
+.fire-col__top {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	flex-shrink: 0;
+}
+
 .fire-col__actions {
 	margin-top: auto;
+	flex-shrink: 0;
 }
 
 .fire-col-btn {
@@ -622,5 +649,240 @@
 
 	to {
 		transform: rotate(360deg);
+	}
+}
+
+/* ====== 窄容器（浮层面板，≤820px 宽）：两列分区 ====== */
+@container (max-width: 820px) {
+	.weapon-panel {
+		gap: 6px;
+		padding: 0;
+		border: none;
+		background: transparent;
+		align-items: stretch;
+	}
+
+	/* 左列：武器列表（自身滚动）+ 指令，开火按钮固定在底部始终可见 */
+	.weapon-panel > .weapon-col--list {
+		flex: 0 0 clamp(136px, 34%, 176px);
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		background: transparent;
+		border: none;
+		overflow: hidden;
+	}
+
+	.weapon-panel > .weapon-col--list > .weapon-col__header {
+		padding: 0 2px;
+		min-height: 22px;
+		background: transparent;
+		border-bottom: 1px solid rgba(74, 158, 255, 0.15);
+	}
+
+	/* 列头压缩成单行：计数与工具按钮紧跟标题 */
+	.weapon-panel .weapon-col__spacer {
+		display: none;
+	}
+
+	.weapon-panel > .weapon-col--list > .weapon-col__content.weapon-list {
+		flex: 1 1 auto;
+		min-height: 44px;
+		padding: 2px;
+	}
+
+	.weapon-panel > .weapon-col--fire {
+		flex: 0 0 auto;
+	}
+
+	.weapon-panel > .weapon-col--fire > .weapon-col__header {
+		display: none;
+	}
+
+	.weapon-panel > .weapon-col--fire > .fire-col {
+		flex: 0 0 auto;
+		gap: 4px;
+		padding: 0;
+	}
+
+	/* 指令列：分配量置于开火按钮上方，按钮保持全宽 */
+	.weapon-panel > .weapon-col--fire .fire-col__top {
+		order: 2;
+	}
+
+	.weapon-panel > .weapon-col--fire .fire-col__meter {
+		padding: 3px 0 0;
+		border-bottom: none;
+		border-top: 1px solid rgba(74, 158, 255, 0.12);
+	}
+
+	.weapon-panel > .weapon-col--fire .fire-col__actions {
+		order: 1;
+		margin-top: 0;
+	}
+
+	.weapon-panel > .weapon-col--fire .fire-col__actions .rt-Button {
+		min-height: 30px;
+	}
+
+	.weapon-panel > .weapon-col--fire .fire-col__clear {
+		order: 3;
+		justify-content: center;
+		height: 20px;
+	}
+
+	.weapon-panel > .weapon-col--fire .fire-col__reason {
+		order: 4;
+		padding: 2px 4px;
+		font-size: 10px;
+	}
+
+	/* 右列：整个右列是唯一滚动区，参数摘要在上、目标列表占余下高度 */
+	.weapon-panel > .weapon-col--info {
+		flex: 1 1 auto;
+		min-width: 0;
+		gap: 6px;
+		background: transparent;
+		border: none;
+		overflow-y: auto;
+		overflow-x: hidden;
+		scrollbar-width: thin;
+		scrollbar-color: rgba(74, 158, 255, 0.3) transparent;
+	}
+
+	.weapon-panel > .weapon-col--info > .weapon-col__header {
+		flex-wrap: nowrap;
+		row-gap: 0;
+		min-height: 22px;
+		padding: 0 4px;
+		border: 1px solid rgba(74, 158, 255, 0.15);
+		border-radius: 4px;
+	}
+
+	.weapon-panel > .weapon-col--info > .weapon-col__content {
+		flex: 0 0 auto;
+		padding: 4px;
+		border: 1px solid rgba(74, 158, 255, 0.15);
+		border-radius: 4px;
+		background: rgba(10, 25, 50, 0.5);
+		overflow: visible;
+	}
+
+	.weapon-panel > .weapon-col--targets {
+		flex: 1 1 auto;
+		min-height: 96px;
+		overflow: visible;
+	}
+
+	.weapon-panel > .weapon-col--targets > .weapon-col__header {
+		min-height: 22px;
+		padding: 0 4px;
+		row-gap: 2px;
+	}
+
+	.weapon-panel > .weapon-col--targets .weapon-col__count--targets {
+		margin-left: auto;
+	}
+
+	/* 参数区默认只显示一行要点；参数/射界图由列头按钮展开 */
+	.weapon-panel .weapon-chip--stats,
+	.weapon-panel .weapon-chip--arc {
+		padding: 0 4px;
+	}
+
+	.weapon-panel .weapon-chip--info {
+		display: inline-flex;
+	}
+
+	/* 参数：未展开时只保留「伤害 · 每发辐能」两行，展开后显示全部并滚动 */
+	.weapon-panel > .weapon-col--info .weapon-info__stats {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.weapon-panel > .weapon-col--info .weapon-stat-row {
+		display: none;
+	}
+
+	.weapon-panel > .weapon-col--info .weapon-stat-row--key {
+		display: flex;
+	}
+
+	.weapon-panel > .weapon-col--info .weapon-info__stats--open {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 8px;
+	}
+
+	.weapon-panel > .weapon-col--info .weapon-info__stats--open .weapon-stat-row {
+		display: flex;
+	}
+
+	.weapon-panel > .weapon-col--info .weapon-info__section--arc {
+		display: flex;
+	}
+
+	.weapon-panel > .weapon-col--info .weapon-info__section-label {
+		display: none;
+	}
+
+	/* 参数区压缩为紧凑摘要，避免与目标列表抢空间 */
+	.weapon-panel > .weapon-col--info .weapon-info__name {
+		font-size: 11px;
+	}
+
+	.weapon-panel > .weapon-col--info .weapon-info__summary {
+		flex-wrap: nowrap;
+		overflow: hidden;
+		padding: 2px 0;
+	}
+
+	/* 摘要只保留状态徽标与辐能，连射说明交给参数区 */
+	.weapon-panel > .weapon-col--info .weapon-info__summary > .rt-Text {
+		display: none;
+	}
+
+	.weapon-panel > .weapon-col--info .weapon-info__tags {
+		display: none;
+	}
+
+	.weapon-panel .weapon-stat-row {
+		padding: 1px 0;
+	}
+
+	/* 挂载条目在窄列压缩为两行：名称+状态 / 挂点+目标数 */
+	.weapon-panel .weapon-item {
+		padding: 2px 5px;
+	}
+
+	.weapon-panel .weapon-item__reason {
+		line-height: 12px;
+	}
+
+	.weapon-panel .quadrant-diagram {
+		gap: 4px;
+	}
+
+	.weapon-panel .quadrant-diagram svg {
+		width: 56px;
+		height: 56px;
+	}
+
+	.weapon-panel .weapon-info__summary,
+	.weapon-panel .weapon-info__tags {
+		padding-top: 0;
+	}
+}
+
+/* 极窄容器：列头收紧，工具按钮换行 */
+@container (max-width: 420px) {
+	.weapon-panel > .weapon-col--list {
+		flex-basis: 128px;
+	}
+
+	.weapon-panel .weapon-col__header {
+		padding: 2px 4px;
+	}
+
+	.weapon-panel .weapon-chip {
+		padding: 0 4px;
 	}
 }

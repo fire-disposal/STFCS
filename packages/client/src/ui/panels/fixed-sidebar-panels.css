@@ -1,0 +1,275 @@
+/**
+ * fixed-sidebar-panels.css - 不适合浮动的面板：固定右栏内的全高布局
+ *
+ * 服务视图 / 日志 / DM / 修改四个面板，统一 232~330px 宽度下的尺度：
+ * - 面板根节点是 flex 列，撑满右栏内容区，不设固定 min-height
+ * - 分区头（fsb-section__head）常驻，分区体（fsb-scroll / fsb-section__body）独立滚动
+ * - 底栏（fsb-footer）贴底常驻，保存 / 应用 / 回合推进始终可达
+ * - 配色基线：背景 rgba(7,17,31,.97)，边框 rgba(74,158,255,.4)，主色 #4a9eff，次要 #8ba4c7
+ */
+
+.fsb-panel {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	height: 100%;
+	gap: 6px;
+	color: #8ba4c7;
+	font-size: 11px;
+}
+
+/* 面板标题行：标题 + 计数 / 状态徽标 */
+.fsb-title-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+	min-width: 0;
+	padding: 0 1px;
+}
+
+.fsb-title-row__title {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: #cfe8ff;
+	white-space: nowrap;
+}
+
+.fsb-title-row__meta {
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
+	color: #6b8aaa;
+	white-space: nowrap;
+}
+
+.fsb-title-row__spacer {
+	flex: 1;
+	min-width: 0;
+}
+
+/* ====== 分区 ====== */
+
+.fsb-sections {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(74, 158, 255, 0.3) transparent;
+}
+
+.fsb-section {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	padding: 6px 0 8px;
+	border-bottom: 1px solid rgba(43, 66, 97, 0.45);
+}
+
+.fsb-section:last-child {
+	border-bottom: none;
+}
+
+/* 最后一段吃掉剩余高度，其内部滚动区随之填满 */
+.fsb-section--fill {
+	flex: 1;
+	min-height: 96px;
+}
+
+.fsb-section__head {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex-shrink: 0;
+	padding: 0 1px 4px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	color: #6b8aaa;
+	white-space: nowrap;
+}
+
+.fsb-section__head svg {
+	color: #4a9eff;
+	flex-shrink: 0;
+}
+
+.fsb-section__head-spacer {
+	flex: 1;
+	min-width: 0;
+}
+
+.fsb-section__body {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	min-width: 0;
+}
+
+/* 分区内独立滚动区：长列表不把侧栏撑出去 */
+.fsb-scroll {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(74, 158, 255, 0.3) transparent;
+}
+
+.fsb-scroll--section {
+	flex: none;
+	max-height: 168px;
+}
+
+/* ====== 底栏：保存 / 应用始终可达 ====== */
+
+.fsb-footer {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+	padding-top: 6px;
+	border-top: 1px solid rgba(43, 66, 97, 0.45);
+}
+
+.fsb-footer .rt-Button {
+	flex: 1;
+	min-width: 0;
+}
+
+/* 纵向底栏：主按钮 + 说明 / 就地确认 */
+.fsb-footer--stack {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 4px;
+}
+
+/* ====== 行 / 字段网格 ====== */
+
+.fsb-row {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+}
+
+.fsb-field {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	flex: 1;
+}
+
+.fsb-field__label {
+	flex-shrink: 0;
+	width: 32px;
+	font-size: 10px;
+	color: #6b8aaa;
+	white-space: nowrap;
+}
+
+.fsb-field__label--wide {
+	width: 52px;
+}
+
+.fsb-field .rt-TextFieldRoot,
+.fsb-field input {
+	min-width: 0;
+}
+
+/* 数字一律等宽 */
+.fsb-num {
+	font-family: "Fira Code", monospace;
+	font-variant-numeric: tabular-nums;
+	color: #cfe8ff;
+}
+
+/* ====== 开关项：两列紧凑排列 ====== */
+
+.fsb-toggle-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 2px 6px;
+}
+
+.fsb-toggle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	padding: 3px 4px;
+	border-radius: 4px;
+	cursor: pointer;
+	transition: background 0.12s;
+}
+
+.fsb-toggle:hover {
+	background: rgba(74, 158, 255, 0.08);
+}
+
+.fsb-toggle__label {
+	font-size: 11px;
+	color: #8ba4c7;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.fsb-toggle--on .fsb-toggle__label {
+	color: #cfe8ff;
+}
+
+/* ====== 分组小标题（表单内的 基础 / 位置 / 状态） ====== */
+
+.fsb-group {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.fsb-group + .fsb-group {
+	margin-top: 2px;
+}
+
+.fsb-group__title {
+	font-size: 10px;
+	letter-spacing: 0.06em;
+	color: #6b8aaa;
+}
+
+/* 数值输入：Fira Code、右对齐，窄栏下不被挤走 */
+.fsb-input {
+	font-family: "Fira Code", monospace;
+	font-variant-numeric: tabular-nums;
+}
+
+.fsb-hint {
+	font-size: 10px;
+	line-height: 1.45;
+	color: #6b8aaa;
+}
+
+/* 空态：占满分区，居中说明 */
+.fsb-empty {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	min-height: 96px;
+	text-align: center;
+	color: #8ba4c7;
+	font-size: 11px;
+}
+
+.fsb-danger {
+	color: #e74c3c;
+}

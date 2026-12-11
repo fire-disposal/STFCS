@@ -203,6 +203,13 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 		setZoom,
 	});
 
+	// 容器尺寸变化时显式重设 renderer（resizeTo 只覆盖部分布局变化）
+	useEffect(() => {
+		const app = pixiApp.pixiAppRef.current;
+		if (!app?.renderer || canvasSize.width <= 0 || canvasSize.height <= 0) return;
+		app.renderer.resize(canvasSize.width, canvasSize.height);
+	}, [canvasSize.width, canvasSize.height, pixiApp.pixiAppRef]);
+
 	const assetIds = useMemo(() => collectAssetIds(ships), [ships]);
 	const textureCache = useTextureLoader(assetIds);
 

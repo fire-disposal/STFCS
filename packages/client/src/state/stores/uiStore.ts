@@ -60,16 +60,11 @@ interface UIState {
 	viewRotation: number;
 	isViewRotating: boolean;
 
-	isSidebarOpen: boolean;
-	activePanel: "ships" | "combat" | "dm" | "settings" | null;
-	activeBottomTab: string;
-	/** 右侧栏上下区块的当前 Tab，跨重渲染与布局切换保持 */
-	rightSidebarUpperTab: string;
-	rightSidebarLowerTab: string;
-	/** 右侧栏折叠为图标栏（仅宽屏生效，窄屏由断点默认折叠） */
+	/** 旧底部栏遗留：只剩武器面板是否激活，WeaponArcRenderer 仍读取 */
+	/** 右侧栏当前 Tab，跨重渲染与布局切换保持 */
+	rightSidebarTab: string;
+	/** 右侧栏折叠为图标栏 */
 	rightSidebarCollapsed: boolean;
-	/** 右侧栏上区块占上下总高度的比例 */
-	rightSidebarUpperRatio: number;
 	selectedWeaponMountId: string | null;
 
 	movementPreview: MovementPreviewState | null;
@@ -115,12 +110,8 @@ interface UIActions {
 	rotateViewToAngle: (angle: number) => void;
 	resetViewRotation: () => void;
 
-	toggleSidebar: () => void;
-	setActivePanel: (panel: "ships" | "combat" | "dm" | "settings" | null) => void;
-	setActiveBottomTab: (tabId: string) => void;
-	setActiveRightTab: (section: "upper" | "lower", tabId: string) => void;
+	setRightSidebarTab: (tabId: string) => void;
 	setRightSidebarCollapsed: (collapsed: boolean) => void;
-	setRightSidebarUpperRatio: (ratio: number) => void;
 	setSelectedWeaponMountId: (mountId: string | null) => void;
 
 	setMovementPreview: (preview: MovementPreviewState | null) => void;
@@ -180,13 +171,8 @@ export const useUIStore = create<UIState & UIActions>((set) => ({
 	viewRotation: 0,
 	isViewRotating: false,
 
-	isSidebarOpen: true,
-	activePanel: "ships",
-	activeBottomTab: "ship-info",
-	rightSidebarUpperTab: "view-control",
-	rightSidebarLowerTab: "ship-preset",
+	rightSidebarTab: "ship-preset",
 	rightSidebarCollapsed: false,
-	rightSidebarUpperRatio: 0.5,
 	selectedWeaponMountId: null,
 
 	movementPreview: null,
@@ -237,14 +223,8 @@ export const useUIStore = create<UIState & UIActions>((set) => ({
 	rotateViewToAngle: (angle) => set({ viewRotation: Math.round(angle * 100) / 100, isViewRotating: false }),
 	resetViewRotation: () => set({ viewRotation: 0, isViewRotating: false }),
 
-	toggleSidebar: () => set((s) => ({ isSidebarOpen: !s.isSidebarOpen })),
-	setActivePanel: (panel) => set({ activePanel: panel }),
-	setActiveBottomTab: (tabId) => set({ activeBottomTab: tabId }),
-	setActiveRightTab: (section, tabId) =>
-		set(section === "upper" ? { rightSidebarUpperTab: tabId } : { rightSidebarLowerTab: tabId }),
+	setRightSidebarTab: (tabId) => set({ rightSidebarTab: tabId }),
 	setRightSidebarCollapsed: (collapsed) => set({ rightSidebarCollapsed: collapsed }),
-	setRightSidebarUpperRatio: (ratio) =>
-		set({ rightSidebarUpperRatio: Math.min(0.75, Math.max(0.25, Math.round(ratio * 100) / 100)) }),
 	setSelectedWeaponMountId: (mountId) => set({ selectedWeaponMountId: mountId }),
 
 	setMovementPreview: (preview) => set({ movementPreview: preview }),

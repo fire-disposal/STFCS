@@ -1,17 +1,14 @@
 /**
- * CollapsiblePanel - 可复用折叠面板组件
+ * CollapsiblePanel - 侧栏纵向 Tab 容器
  *
- * 支持：
- * - horizontal（底部栏） / vertical（右侧栏、顶部栏）
- * - 多Tab切换，Tab 超出时横向滚动，键盘左右（纵向为上下）切换
- * - 折叠/展开；折叠时可保留 Tab 图标 + tooltip，或只显示当前 Tab 与折叠提示
- * - 当前 Tab / 折叠状态可受控（activeTab、collapsed），也可非受控（defaultTab、defaultCollapsed）
- * - 展开时只渲染当前 Tab，其余已访问 Tab 保持挂载但隐藏，切换不丢状态
+ * 只服务右侧栏，收起态由 RightSidebar 自己画图标轨，这里只负责展开形态：
+ * - 头部：图标 Tab（激活项显示名称）+ 附加控件；上下键切换，Home/End 跳到首尾
+ * - 内容：只显示当前 Tab，面板已访问过就保持挂载但隐藏，切换不丢状态
+ * - 内容区自身不滚动，滚动交给各面板；任何面板都不会被外层裁掉
  */
 
-import React, { useCallback, useRef, useState } from "react";
-import { Flex, Box, Text, IconButton, Tooltip } from "@radix-ui/themes";
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import React, { useCallback, useRef } from "react";
+import { Text, Tooltip } from "@radix-ui/themes";
 import "./collapsible-panel.css";
 
 export interface TabConfig {
@@ -20,225 +17,129 @@ export interface TabConfig {
 	icon?: React.ReactNode;
 	component: React.ReactNode;
 	enabled?: boolean;
-	badge?: React.ReactNode;
-	/** 未读/未保存等提示，显示小红点并写入 tooltip */
-	hint?: string;
 }
 
 export interface CollapsiblePanelProps {
-	direction: "horizontal" | "vertical";
 	tabs: TabConfig[];
-	defaultTab?: string;
-	/** 受控当前 Tab */
-	activeTab?: string;
-	onTabChange?: (tabId: string) => void;
-	defaultCollapsed?: boolean;
-	/** 受控折叠状态 */
-	collapsed?: boolean;
-	onCollapsedChange?: (collapsed: boolean) => void;
-	className?: string;
-	position?: "top" | "bottom";
-	/** 折叠时是否保留 Tab 列表（图标 + tooltip） */
-	showTabWhenCollapsed?: boolean;
-	/** 折叠但保留 Tab 时是否只显示图标 */
-	iconOnlyWhenCollapsed?: boolean;
-	/** 折叠时显示当前 Tab 与未读数量摘要 */
-	collapsedSummary?: boolean;
-	/** 折叠原因/提示，显示在折叠标题旁 */
-	collapsedHint?: string;
-	collapsible?: boolean;
-	/** 头部附加控件（如右侧栏宽度切换） */
+	/** 当前 Tab（已由调用方过滤为可用 Tab） */
+	activeTab: string;
+	onTabChange: (tabId: string) => void;
+	/** 已访问过的 Tab，保持挂载以避免每次切换重建面板 */
+	visitedTabs: Set<string>;
+	/** Tab 与面板的 id 前缀，用于 aria-controls / aria-labelledby */
+	idBase: string;
+	/** 头部附加控件（如收起按钮） */
 	headerExtra?: React.ReactNode;
 }
 
 export const CollapsiblePanel: React.FC<CollapsiblePanelProps> = ({
-	direction,
 	tabs,
-	defaultTab,
-	activeTab: activeTabProp,
+	activeTab,
 	onTabChange,
-	defaultCollapsed = false,
-	collapsed: collapsedProp,
-	onCollapsedChange,
-	className = "",
-	position = "bottom",
-	showTabWhenCollapsed = false,
-	iconOnlyWhenCollapsed = false,
-	collapsedSummary = false,
-	collapsedHint,
-	collapsible = true,
+	visitedTabs,
+	idBase,
 	headerExtra,
 }) => {
-	const [collapsedState, setCollapsedState] = useState(defaultCollapsed);
-	const collapsed = collapsedProp ?? collapsedState;
-	const [tabState, setTabState] = useState(defaultTab || tabs[0]?.id || "");
-	const activeTab = activeTabProp ?? tabState;
-
 	const tabsRef = useRef<HTMLDivElement>(null);
-	const visitGateRef = useRef("");
 
 	const enabledTabs = tabs.filter((tab) => tab.enabled !== false);
-	const safeActiveTab = enabledTabs.some((tab) => tab.id === activeTab)
-		? activeTab
-		: enabledTabs[0]?.id || "";
-	const currentTab = enabledTabs.find((tab) => tab.id === safeActiveTab);
-	const hintedTabs = enabledTabs.filter((tab) => tab.hint);
+	const index = enabledTabs.findIndex((tab) => tab.id === activeTab);
+	const currentIndex = Math.max(index, 0);
 
-	const setCollapsed = useCallback((next: boolean) => {
-		setCollapsedState(next);
-		onCollapsedChange?.(next);
-	}, [onCollapsedChange]);
-
-	const selectTab = useCallback((tabId: string) => {
-		setTabState(tabId);
-		onTabChange?.(tabId);
-	}, [onTabChange]);
-
-	const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-		const nextKey = direction === "horizontal" ? "ArrowRight" : "ArrowDown";
-		const prevKey = direction === "horizontal" ? "ArrowLeft" : "ArrowUp";
-		if (event.key === "Escape") {
-			(event.target as HTMLElement).blur();
-			return;
-		}
-		if (event.altKey || event.ctrlKey || event.metaKey) return;
-		if (event.key !== nextKey && event.key !== prevKey) return;
-		event.preventDefault();
-		const index = enabledTabs.findIndex((tab) => tab.id === safeActiveTab);
-		const step = event.key === nextKey ? 1 : -1;
-		const next = enabledTabs[(Math.max(index, 0) + step + enabledTabs.length) % enabledTabs.length];
-		if (!next) return;
-		selectTab(next.id);
-		const trigger = tabsRef.current?.querySelector<HTMLElement>(`[data-tab-id="${next.id}"]`);
+	const focusTab = useCallback((tabId: string) => {
+		const trigger = tabsRef.current?.querySelector<HTMLElement>(`[data-tab-id="${tabId}"]`);
 		trigger?.focus();
 		trigger?.scrollIntoView({ block: "nearest", inline: "nearest" });
-	}, [direction, enabledTabs, safeActiveTab, selectTab]);
+	}, []);
 
-	// 已访问 Tab 保持挂载：渲染期间同步记录，避免首帧内容为空
-	const visitedTabsRef = useRef<Set<string>>(new Set());
-	if (visitGateRef.current !== safeActiveTab) {
-		visitGateRef.current = safeActiveTab;
-		visitedTabsRef.current.add(safeActiveTab);
-	}
+	const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+		if (event.altKey || event.ctrlKey || event.metaKey) return;
+		let next: TabConfig | undefined;
+		switch (event.key) {
+			case "ArrowDown":
+			case "ArrowRight":
+				next = enabledTabs[(currentIndex + 1) % enabledTabs.length];
+				break;
+			case "ArrowUp":
+			case "ArrowLeft":
+				next = enabledTabs[(currentIndex - 1 + enabledTabs.length) % enabledTabs.length];
+				break;
+			case "Home":
+				next = enabledTabs[0];
+				break;
+			case "End":
+				next = enabledTabs[enabledTabs.length - 1];
+				break;
+			default:
+				return;
+		}
+		if (!next) return;
+		event.preventDefault();
+		onTabChange(next.id);
+		focusTab(next.id);
+	}, [enabledTabs, currentIndex, onTabChange, focusTab]);
 
-	const collapseIcon =
-		direction === "horizontal"
-			? collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />
-			: collapsed ? <ChevronLeft size={14} /> : <ChevronRight size={14} />;
+	const tabIdOf = (id: string) => `${idBase}-tab-${id}`;
+	const panelIdOf = (id: string) => `${idBase}-panel-${id}`;
 
-	const collapseTooltip =
-		direction === "horizontal"
-			? collapsed ? "展开面板" : "折叠面板"
-			: collapsed ? "展开侧栏" : "折叠侧栏";
-
-	const isVertical = direction === "vertical";
-	const isTopPanel = position === "top";
-	const keepTabs = collapsed && showTabWhenCollapsed;
-	const hintedText = hintedTabs.map((tab) => `${tab.label}：${tab.hint}`).join("；");
-
-	const summaryLabel = (
-		<div className="collapsible-panel__collapsed-label">
-			{currentTab?.icon && <span className="collapsible-panel__collapsed-icon">{currentTab.icon}</span>}
-			<Text size="1" className="collapsible-panel__collapsed-text">
-				{currentTab ? (collapsedSummary ? `${currentTab.label || "面板"}已折叠` : currentTab.label || "面板") : "无可用面板"}
-			</Text>
-			{hintedTabs.length > 0 && (
-				<Tooltip content={hintedText}>
-					<span className="collapsible-panel__hint-dot" aria-label={hintedText} />
-				</Tooltip>
-			)}
-			{collapsedHint && (
-				<Text size="1" className="collapsible-panel__collapsed-hint">{collapsedHint}</Text>
-			)}
-		</div>
-	);
-
-	const header = (
-		<Flex
-			className={`collapsible-panel__header collapsible-panel__header--${direction}`}
-			align="center"
-			gap="2"
-		>
-			{collapsible && (
-				<Tooltip content={collapseTooltip}>
-					<IconButton
-						size="1"
-						variant="ghost"
-						onClick={() => setCollapsed(!collapsed)}
-						className="collapsible-panel__collapse-btn"
-						aria-expanded={!collapsed}
-						aria-label={collapseTooltip}
-					>
-						{collapseIcon}
-					</IconButton>
-				</Tooltip>
-			)}
-
-			{!collapsed || keepTabs ? (
+	return (
+		<div className="collapsible-panel">
+			<div className="collapsible-panel__header">
 				<div
 					ref={tabsRef}
-					className={`collapsible-panel__tabs collapsible-panel__tabs--${direction}`}
-					role="presentation"
+					className="collapsible-panel__tabs"
+					role="tablist"
+					aria-orientation="horizontal"
+					aria-label="侧栏面板"
 					onKeyDown={handleKeyDown}
 				>
 					{enabledTabs.map((tab) => {
 						const label = tab.label || "面板";
-						const tooltip = tab.hint ? `${label}（${tab.hint}）` : label;
+						const selected = tab.id === activeTab;
 						return (
-							<Tooltip key={tab.id} content={tooltip}>
+							<Tooltip key={tab.id} content={label}>
 								<button
 									type="button"
+									role="tab"
+									id={tabIdOf(tab.id)}
 									data-tab-id={tab.id}
-									data-state={tab.id === safeActiveTab ? "active" : "inactive"}
-									className={`collapsible-panel__tab ${collapsed && iconOnlyWhenCollapsed ? "collapsible-panel__tab--icon-only" : ""}`}
-									tabIndex={tab.id === safeActiveTab ? 0 : -1}
-									aria-label={tooltip}
-									onClick={() => selectTab(tab.id)}
+									data-state={selected ? "active" : "inactive"}
+									aria-selected={selected}
+									aria-controls={panelIdOf(tab.id)}
+									tabIndex={selected ? 0 : -1}
+									aria-label={label}
+									className="collapsible-panel__tab"
+									onClick={() => onTabChange(tab.id)}
 								>
 									{tab.icon}
-									{(!collapsed || !iconOnlyWhenCollapsed) && (
-										<Text size="1" className="collapsible-panel__tab-label">{label}</Text>
-									)}
-									{tab.badge}
-									{tab.hint && <span className="collapsible-panel__tab-hint" />}
+									<Text size="1" as="span" className="collapsible-panel__tab-label">{label}</Text>
 								</button>
 							</Tooltip>
 						);
 					})}
 				</div>
-			) : (
-				summaryLabel
-			)}
+				{headerExtra && <div className="collapsible-panel__extra">{headerExtra}</div>}
+			</div>
 
-			{headerExtra && <div className="collapsible-panel__extra">{headerExtra}</div>}
-		</Flex>
-	);
-
-	const content = (
-		<Box className={`collapsible-panel__content collapsible-panel__content--${direction}`}>
-			{enabledTabs.map((tab) => {
-				if (tab.id !== safeActiveTab && !visitedTabsRef.current.has(tab.id)) return null;
-				return (
-					<div
-						key={tab.id}
-						className="collapsible-panel__tab-pane"
-						hidden={tab.id !== safeActiveTab}
-					>
-						{tab.component}
-					</div>
-				);
-			})}
-		</Box>
-	);
-
-	return (
-		<Box
-			className={`collapsible-panel collapsible-panel--${direction} ${collapsed ? "collapsible-panel--collapsed" : ""
-				} ${isTopPanel ? "collapsible-panel--top" : ""} ${className}`}
-		>
-			{header}
-			{!collapsed && content}
-		</Box>
+			<div className="collapsible-panel__content">
+				{enabledTabs.map((tab) => {
+					const selected = tab.id === activeTab;
+					if (!selected && !visitedTabs.has(tab.id)) return null;
+					return (
+						<div
+							key={tab.id}
+							id={panelIdOf(tab.id)}
+							role="tabpanel"
+							aria-labelledby={tabIdOf(tab.id)}
+							className="collapsible-panel__tab-pane"
+							hidden={!selected}
+						>
+							{tab.component}
+						</div>
+					);
+				})}
+			</div>
+		</div>
 	);
 };
 

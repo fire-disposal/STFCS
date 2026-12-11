@@ -1,8 +1,8 @@
 /**
  * GamePage - 游戏外壳布局
  *
- * 纵向：顶栏 / 主区（画布 + 右侧栏）/ 底部战斗面板。
- * 主区高度取剩余空间，画布与侧栏各自收缩，窄屏下侧栏不再挤压画布比例。
+ * 纵向：顶栏 / 主区（画布 + 单列右侧栏）。
+ * 画布上叠的是本机浮动战斗 HUD，不占文档流；主区高度取剩余空间，窄屏下侧栏浮在画布上方。
  */
 
 .game-shell {
@@ -15,7 +15,7 @@
 	overflow: hidden;
 }
 
-.game-shell__main {
+.game-shell__body {
 	flex: 1;
 	min-height: 0;
 	display: flex;
@@ -25,6 +25,7 @@
 .game-shell__stage {
 	position: relative;
 	flex: 1;
+	min-height: 0;
 	min-width: 0;
 	overflow: hidden;
 	isolation: isolate;

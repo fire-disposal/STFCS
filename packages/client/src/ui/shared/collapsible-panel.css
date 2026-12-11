@@ -1,174 +1,43 @@
 /**
- * CollapsiblePanel - 可复用折叠面板样式系统
+ * CollapsiblePanel - 侧栏面板容器（仅展开形态）
  *
- * 设计原则：
- * - 深色玻璃态背景
- * - 蓝色辉光边框
- * - 统一的微交互动效
- * - 适配横向（底部）和纵向（右侧）两种布局
+ * - 背景与边框对齐 HUD 面板基线，内部不建层叠上下文，不与浮层抢层级
+ * - 头部固定高度，内容区占满剩余高度且不滚动，滚动交给各面板
+ * - 未激活 Tab 只留图标，激活项展开名称，五个 Tab 也不会挤出头部
  */
 
 .collapsible-panel {
-	position: relative;
 	display: flex;
-	background: rgba(8, 22, 40, 0.98);
-	border: 1px solid rgba(74, 158, 255, 0.3);
-	box-shadow: 0 0 20px rgba(0, 20, 60, 0.4);
-	transition: all 250ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.collapsible-panel--horizontal {
 	flex-direction: column;
-	width: 100%;
-	height: 28vh;
-	min-height: 240px;
-}
-
-.collapsible-panel--horizontal.collapsible-panel--collapsed {
-	height: 40px;
-	min-height: unset;
-}
-
-.collapsible-panel--vertical {
-	flex-direction: column;
-	width: 280px;
-	height: 100%;
-	flex-shrink: 0;
-}
-
-.collapsible-panel--vertical.collapsible-panel--collapsed {
-	width: 32px;
-}
-
-.collapsible-panel--vertical.collapsible-panel--top {
-	flex-direction: column-reverse;
-}
-
-.collapsible-panel__strip {
-	width: 32px;
-	height: 100%;
-	background: rgba(8, 22, 40, 0.98);
-	border: 1px solid rgba(74, 158, 255, 0.3);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.collapsible-panel__strip-btn {
-	color: #8ba4c7;
-	transition: all 0.15s;
-}
-
-.collapsible-panel__strip-btn:hover {
-	color: #4a9eff;
-	background: rgba(74, 158, 255, 0.1);
-}
-
-.collapsible-panel__header {
-	height: 40px;
-	padding: 0 12px 0 8px;
-	border-bottom: 1px solid rgba(74, 158, 255, 0.18);
-	flex-shrink: 0;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	background: rgba(0, 8, 18, 0.6);
-}
-
-.collapsible-panel__header--vertical {
-	height: 36px;
-	padding: 0 6px;
-	border-bottom: 1px solid rgba(74, 158, 255, 0.18);
-	border-left: none;
-	flex-shrink: 0;
-}
-
-.collapsible-panel__collapse-btn {
-	color: #8ba4c7;
-	transition: color 0.15s, background 0.15s;
-	flex-shrink: 0;
-}
-
-.collapsible-panel__collapse-btn:hover {
-	color: #4a9eff;
-	background: rgba(74, 158, 255, 0.1);
-}
-
-.collapsible-panel__collapsed-label {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	min-width: 0;
 	flex: 1;
-	color: #6b8aaa;
-	font-weight: 500;
-	white-space: nowrap;
-}
-
-.collapsible-panel__collapsed-icon {
-	display: inline-flex;
-	color: #4a9eff;
-	flex-shrink: 0;
-}
-
-.collapsible-panel__collapsed-icon svg {
-	width: 14px;
-	height: 14px;
-}
-
-.collapsible-panel__collapsed-text {
-	color: #a0c4e8;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.collapsible-panel__collapsed-hint {
-	color: #6b8aaa;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	min-width: 0;
-}
-
-.collapsible-panel__extra {
-	display: flex;
-	align-items: center;
-	flex-shrink: 0;
-	margin-left: auto;
-}
-
-.collapsible-panel__tab-pane {
-	display: flex;
-	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
-	flex: 1;
 	height: 100%;
+	background: rgba(7, 17, 31, 0.97);
+	border: 1px solid rgba(74, 158, 255, 0.4);
+	border-radius: 8px;
+	box-shadow: 0 4px 18px rgba(0, 10, 30, 0.45);
+	overflow: hidden;
 }
 
-.collapsible-panel__tab-pane[hidden] {
-	display: none !important;
-}
+/* ====== 头部 ====== */
 
-.collapsible-panel__tab-hint,
-.collapsible-panel__hint-dot {
-	width: 5px;
-	height: 5px;
-	border-radius: 50%;
-	background: #ffb84d;
-	box-shadow: 0 0 6px rgba(255, 184, 77, 0.6);
+.collapsible-panel__header {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: 36px;
+	padding: 0 6px;
 	flex-shrink: 0;
-}
-
-.collapsible-panel__hint-dot {
-	width: 6px;
-	height: 6px;
+	background: linear-gradient(180deg, rgba(16, 36, 60, 0.95), rgba(8, 20, 36, 0.95));
+	border-bottom: 1px solid rgba(74, 158, 255, 0.24);
 }
 
 .collapsible-panel__tabs {
-	flex: 1;
 	display: flex;
+	align-items: center;
 	gap: 2px;
-	padding: 0 2px;
+	flex: 1;
 	min-width: 0;
 	overflow-x: auto;
 	overflow-y: hidden;
@@ -179,155 +48,91 @@
 	display: none;
 }
 
-.collapsible-panel__tabs > * {
-	flex-shrink: 0;
-}
-
-.collapsible-panel__tabs--horizontal {
-	flex-direction: row;
-	scrollbar-width: none;
-}
-
-.collapsible-panel__tabs--horizontal::-webkit-scrollbar {
-	display: none;
-}
-
-.collapsible-panel__tabs--vertical {
-	flex-direction: row;
-	flex-wrap: nowrap;
-	overflow-y: hidden;
-	max-height: 100%;
-}
-
 .collapsible-panel__tab {
 	all: unset;
-	display: flex;
+	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 0 12px;
-	height: 32px;
-	margin-top: 4px;
-	font-size: 12px;
-	font-weight: 500;
-	color: #6b8aaa;
-	cursor: pointer;
-	position: relative;
-	white-space: nowrap;
-	transition: color 0.15s, background 0.15s;
-	border-radius: 4px 4px 0 0;
-	user-select: none;
-}
-
-.collapsible-panel__tabs--vertical .collapsible-panel__tab {
+	justify-content: center;
+	gap: 4px;
+	flex-shrink: 0;
+	width: 26px;
 	height: 26px;
-	padding: 0 8px;
-	margin-top: 2px;
-	border-radius: 4px;
-}
-
-.collapsible-panel__tab--icon-only {
-	padding: 0 6px;
-}
-
-.collapsible-panel__tabs--vertical .collapsible-panel__tab--icon-only {
-	padding: 0 6px;
-	height: 24px;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	color: #8ba4c7;
+	cursor: pointer;
+	white-space: nowrap;
+	user-select: none;
+	transition: color 0.12s, background 0.12s, border-color 0.12s;
 }
 
 .collapsible-panel__tab:hover {
-	color: #a0c4e8;
-	background: rgba(74, 158, 255, 0.06);
+	color: #e6f2ff;
+	background: rgba(74, 158, 255, 0.1);
+	border-color: rgba(74, 158, 255, 0.25);
+}
+
+.collapsible-panel__tab:focus-visible {
+	outline: 1px solid #4a9eff;
+	outline-offset: 1px;
 }
 
 .collapsible-panel__tab[data-state="active"] {
+	width: auto;
+	padding: 0 7px;
 	color: #4a9eff;
-	background: rgba(74, 158, 255, 0.08);
-}
-
-.collapsible-panel__tabs--horizontal .collapsible-panel__tab[data-state="active"]::after {
-	content: "";
-	position: absolute;
-	bottom: -1px;
-	left: 4px;
-	right: 4px;
-	height: 2px;
-	background: #4a9eff;
-	border-radius: 1px;
-	box-shadow: 0 0 6px rgba(74, 158, 255, 0.5);
-}
-
-.collapsible-panel__tabs--vertical .collapsible-panel__tab[data-state="active"]::after {
-	content: "";
-	position: absolute;
-	left: 0;
-	top: 4px;
-	bottom: 4px;
-	width: 2px;
-	background: #4a9eff;
-	border-radius: 1px;
-	box-shadow: 0 0 6px rgba(74, 158, 255, 0.5);
+	background: rgba(74, 158, 255, 0.16);
+	border-color: rgba(74, 158, 255, 0.55);
+	box-shadow: inset 0 0 10px rgba(74, 158, 255, 0.18);
 }
 
 .collapsible-panel__tab svg {
-	width: 14px;
-	height: 14px;
+	width: 15px;
+	height: 15px;
 	flex-shrink: 0;
-	opacity: 0.7;
 }
 
-.collapsible-panel__tab[data-state="active"] svg {
-	opacity: 1;
-	color: #4a9eff;
+.collapsible-panel__tab-label {
+	display: none;
+	color: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	letter-spacing: 0.02em;
 }
+
+.collapsible-panel__tab[data-state="active"] .collapsible-panel__tab-label {
+	display: inline;
+}
+
+.collapsible-panel__extra {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	margin-left: auto;
+}
+
+/* ====== 内容 ====== */
 
 .collapsible-panel__content {
+	position: relative;
+	display: flex;
+	flex-direction: column;
 	flex: 1;
 	min-width: 0;
 	min-height: 0;
-	position: relative;
+	padding: 8px 10px;
+	/* 面板自己管滚动：这里既不滚也不裁，避免内容被切掉 */
+	overflow: visible;
 }
 
-.collapsible-panel__tabs-root {
+.collapsible-panel__tab-pane {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
+	flex: 1;
+	min-width: 0;
 	min-height: 0;
 }
 
-.collapsible-panel__content--horizontal {
-	padding: 12px 16px;
-	overflow-x: auto;
-	overflow-y: hidden;
-}
-
-.collapsible-panel__content--vertical {
-	padding: 10px 12px;
-	overflow: hidden;
-	display: flex;
-	flex-direction: column;
-}
-
-.collapsible-panel__content::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-	background: radial-gradient(ellipse at 50% 0%, rgba(74, 158, 255, 0.02) 0%, transparent 70%);
-}
-
-
-.collapsible-panel__content>* {
-	animation: panel-fade-in 200ms ease-out;
-}
-
-@keyframes panel-fade-in {
-	from {
-		opacity: 0;
-		transform: translateY(4px);
-	}
-
-	to {
-		opacity: 1;
-		transform: translateY(0);
-	}
+.collapsible-panel__tab-pane[hidden] {
+	display: none;
 }

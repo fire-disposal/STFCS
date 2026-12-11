@@ -1,16 +1,86 @@
 /**
- * 护盾面板：开关 | 朝向 | 辐能 | 承伤预估
- * 列结构复用 battle-panel-row.css 的 .battle-col，这里只加本面板专用部件。
+ * 护盾面板：开关 | 朝向 | 辐能 | 承伤上限
+ *
+ * 浮动面板固定 560x340，排版按容器查询（容器名 shield-panel）：
+ * - 560 宽：2x2 分区，罗盘与朝向输入不挤压
+ * - 窄于 480：单列，面板纵向滚动
  */
 
-.mp-shield-toggle {
+.sp-panel {
+	--sp-head-h: 22px;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-rows: min-content;
+	align-content: start;
+	gap: 6px;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	min-width: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	container: shield-panel / inline-size;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(74, 158, 255, 0.35) transparent;
+}
+
+.sp-panel::-webkit-scrollbar {
+	width: 4px;
+}
+
+.sp-panel::-webkit-scrollbar-thumb {
+	background: rgba(74, 158, 255, 0.35);
+	border-radius: 2px;
+}
+
+/* ====== 分区 ====== */
+.sp-cell {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 0 8px 6px;
+	background: rgba(10, 25, 50, 0.5);
+	border: 1px solid rgba(74, 158, 255, 0.18);
+	border-radius: 3px;
+}
+
+.sp-cell__head {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: var(--sp-head-h);
+	margin: 0 -8px 4px;
+	padding: 0 6px 0 8px;
+	color: #cfe8ff;
+	font-size: 11px;
+	font-weight: 700;
+	background: rgba(20, 35, 60, 0.6);
+	border-bottom: 1px solid rgba(74, 158, 255, 0.15);
+	border-radius: 3px 3px 0 0;
+	flex-shrink: 0;
+}
+
+.sp-cell__head .rt-Badge {
+	margin-left: auto;
+}
+
+.sp-cell__head > .rt-Badge + .rt-Badge {
+	margin-left: 0;
+}
+
+.sp-cell__body {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-	padding: 6px;
+	min-width: 0;
+	min-height: 0;
 }
 
-/* 大号开关 */
+.sp-cell__body > * {
+	flex-shrink: 0;
+}
+
+/* ====== 开关 ====== */
 .mp-shield-power {
 	display: flex;
 	align-items: center;
@@ -61,6 +131,9 @@
 .mp-shield-power__state span {
 	font-size: 11px;
 	color: #6b8aaa;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .mp-shield-power[aria-pressed="true"] .mp-shield-power__state span {
@@ -68,19 +141,26 @@
 }
 
 .mp-shield-lock {
-	font-size: 11px;
-	color: #f1c40f;
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	gap: 4px;
+	font-size: 11px;
 	line-height: 1.3;
+	color: #f1c40f;
 }
 
-/* ====== 朝向罗盘 ====== */
+/* ====== 朝向 ====== */
+.sp-dir {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	min-width: 0;
+}
+
 .mp-compass {
 	position: relative;
-	width: 108px;
-	height: 108px;
+	width: 96px;
+	height: 96px;
 	flex-shrink: 0;
 	border-radius: 50%;
 	background: radial-gradient(circle, rgba(10, 25, 50, 0.9) 0%, rgba(6, 16, 32, 0.95) 100%);
@@ -112,7 +192,6 @@
 	pointer-events: none;
 }
 
-/* 罗盘按钮：让罗盘本身可用键盘旋转 */
 .mp-compass--interactive {
 	cursor: crosshair;
 	outline: none;
@@ -149,12 +228,14 @@
 .mp-dir-readout {
 	display: flex;
 	align-items: baseline;
-	gap: 4px;
+	gap: 3px;
 	font-variant-numeric: tabular-nums;
 }
 
 .mp-dir-readout strong {
+	font-family: "Fira Code", "Consolas", monospace;
 	font-size: 16px;
+	line-height: 1;
 	color: #e6f2ff;
 }
 
@@ -164,14 +245,28 @@
 }
 
 .mp-dir-delta {
-	font-size: 11px;
+	font-size: 10px;
 	color: #f1c40f;
+	margin-left: auto;
 }
 
 .mp-step-btns {
 	display: flex;
 	gap: 2px;
-	flex-wrap: wrap;
+	min-width: 0;
+}
+
+.mp-step-btns .rt-Button {
+	flex: 1 1 0;
+	min-width: 0;
+	padding-inline: 2px;
+}
+
+.mp-input-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
 }
 
 .mp-hint {
@@ -221,21 +316,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-}
-
-.mp-flux__head {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-	gap: 6px;
-	font-size: 11px;
-	color: #8ba4c7;
-}
-
-.mp-flux__head strong {
-	font-size: 13px;
-	color: #e6f2ff;
-	font-variant-numeric: tabular-nums;
+	min-width: 0;
 }
 
 .mp-flux__track {
@@ -288,6 +369,7 @@
 	flex-wrap: wrap;
 	font-size: 10px;
 	color: #6b8aaa;
+	font-variant-numeric: tabular-nums;
 }
 
 .mp-legend i {
@@ -323,23 +405,30 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* ====== 承伤表 ====== */
+/* ====== 承伤 ====== */
 .mp-dmg-input {
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 6px;
 	font-size: 11px;
 	color: #8ba4c7;
 }
 
+.mp-dmg-list {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
 .mp-dmg-row {
 	display: grid;
-	grid-template-columns: 10px 1fr auto auto;
+	grid-template-columns: 8px auto 1fr auto;
 	align-items: center;
 	gap: 6px;
 	font-size: 11px;
 	padding: 2px 0;
 	border-bottom: 1px dotted rgba(43, 66, 97, 0.6);
+	font-variant-numeric: tabular-nums;
 }
 
 .mp-dmg-row__dot {
@@ -349,25 +438,57 @@
 }
 
 .mp-dmg-row__hits {
-	min-width: 30px;
+	min-width: 32px;
 	text-align: right;
 	font-weight: 700;
-	font-variant-numeric: tabular-nums;
 }
 
 .mp-dmg--off {
 	opacity: 0.45;
 }
 
-.mp-dmg-note {
-	font-size: 11px;
-	color: #f1c40f;
-	line-height: 1.3;
-}
-
-.mp-actions-col {
+/* ====== 空态：填满面板 ====== */
+.sp-empty {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	width: 100%;
 	height: 100%;
+	min-height: 0;
+	padding: 16px;
+	border: 1px dashed rgba(74, 158, 255, 0.35);
+	border-radius: 4px;
+	background: rgba(7, 17, 31, 0.6);
+	text-align: center;
+}
+
+.sp-empty__title {
+	font-size: 13px;
+	font-weight: 700;
+	color: #cfe8ff;
+}
+
+.sp-empty__hint {
+	max-width: 340px;
+	font-size: 11px;
+	line-height: 1.4;
+	color: #8ba4c7;
+}
+
+/* ====== 窄面板：单列 ====== */
+@container shield-panel (max-width: 479px) {
+	.sp-panel {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.mp-compass {
+		width: 88px;
+		height: 88px;
+	}
+
+	.mp-step-btns .rt-Button {
+		flex: 1 1 auto;
+	}
 }

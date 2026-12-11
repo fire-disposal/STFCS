@@ -1,212 +1,146 @@
 /**
- * right-sidebar.css - 右侧栏布局样式
+ * right-sidebar.css - 单列全高右侧栏
  *
- * 断点：
- * - ≥1280px：宽 22vw（208~280px），上下区块按 --right-sidebar-upper-ratio 分高
- * - <1280px：宽 200px 紧凑
- * - <1100px：默认折叠为 40px 图标栏；手动展开时以 200px 浮层覆盖画布，不挤压视口
+ * - 宽 232~330px，随视口收放；窄屏不自动收起，也不与 HUD 抢层级
+ * - 一个头部条：未激活 Tab 只留图标，激活项展开名称
+ * - 内容区不滚动、不裁切，滚动交给各面板；窄高窗口里面板根节点收缩，内部滚动区照常生效
+ * - 收起后 44px 图标轨，与战斗 HUD 图标轨同尺寸、同配色，点图标直接展开到对应 Tab
  */
 
 .right-sidebar {
 	display: flex;
 	flex-direction: column;
-	width: clamp(208px, 22vw, 280px);
+	width: clamp(232px, 20vw, 330px);
 	height: 100%;
-	flex-shrink: 0;
-	padding: 4px;
-	gap: 0;
-	background: transparent;
-	--right-sidebar-upper-ratio: 0.5;
-}
-
-.right-sidebar .collapsible-panel--vertical:not(.collapsible-panel--collapsed) {
-	width: 100%;
-	min-width: 0;
-	border-radius: 4px;
-}
-
-.right-sidebar__upper,
-.right-sidebar__lower {
 	min-height: 0;
-	display: flex;
-}
-
-.right-sidebar__upper {
-	flex: var(--right-sidebar-upper-ratio) 1 0;
-}
-
-.right-sidebar__lower {
-	flex: calc(1 - var(--right-sidebar-upper-ratio)) 1 0;
-}
-
-/* ====== 上下拖动分隔条 ====== */
-
-.right-sidebar__split {
 	flex-shrink: 0;
-	height: 8px;
-	margin: 2px 0;
-	position: relative;
-	cursor: row-resize;
-	touch-action: none;
-	border-radius: 2px;
-}
-
-.right-sidebar__split::before {
-	content: "";
-	position: absolute;
-	left: 25%;
-	right: 25%;
-	top: 50%;
-	height: 2px;
-	margin-top: -1px;
-	border-radius: 1px;
-	background: rgba(74, 158, 255, 0.25);
-	transition: background 0.15s, left 0.15s, right 0.15s;
-}
-
-.right-sidebar__split:hover::before,
-.right-sidebar__split:active::before {
-	left: 10%;
-	right: 10%;
-	background: rgba(74, 158, 255, 0.6);
-	box-shadow: 0 0 6px rgba(74, 158, 255, 0.4);
-}
-
-.right-sidebar--dragging {
-	user-select: none;
-}
-
-.right-sidebar--dragging .right-sidebar__split::before {
-	background: #4a9eff;
-}
-
-/* ====== 折叠按钮（头部附加） ====== */
-
-.right-sidebar__rail-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 22px;
-	height: 22px;
-	padding: 0;
-	border: none;
-	border-radius: 4px;
+	padding: 6px 0;
 	background: transparent;
-	color: #8ba4c7;
-	cursor: pointer;
-	transition: color 0.15s, background 0.15s;
 }
-
-.right-sidebar__rail-btn:hover {
-	color: #4a9eff;
-	background: rgba(74, 158, 255, 0.1);
-}
-
-/* ====== 图标栏（窄屏折叠） ====== */
-
-.right-sidebar--rail {
-	width: 40px;
-	padding: 4px 2px;
-	gap: 6px;
-}
-
-.right-sidebar__rail-head {
-	display: flex;
-	justify-content: center;
-	flex-shrink: 0;
-}
-
-.right-sidebar__rail-group {
-	display: flex;
-	flex-direction: column;
-	min-height: 0;
-	flex: 1;
-}
-
-.right-sidebar__rail-group .collapsible-panel--vertical.collapsible-panel--collapsed {
-	width: 100%;
-	flex: 1;
-}
-
-.right-sidebar__rail-group .collapsible-panel__header--vertical {
-	height: auto;
-	flex: 1;
-	flex-direction: column;
-	padding: 4px 0;
-	gap: 2px;
-	background: transparent;
-	border-bottom: none;
-}
-
-.right-sidebar__rail-group .collapsible-panel__tabs--vertical {
-	flex-direction: column;
-	overflow-y: auto;
-	width: 100%;
-}
-
-.right-sidebar__rail-group .collapsible-panel__tab {
-	justify-content: center;
-	width: 100%;
-	padding: 0;
-	margin-top: 0;
-}
-
-.right-sidebar__rail-group .collapsible-panel__tabs--vertical .collapsible-panel__tab[data-state="active"]::after {
-	top: 4px;
-	bottom: 4px;
-}
-
-/* ====== 中窄与窄视口 ====== */
 
 @media (max-width: 1280px) {
 	.right-sidebar:not(.right-sidebar--rail) {
-		width: 200px;
+		width: 260px;
 	}
 }
 
 @media (max-width: 1100px) {
 	.right-sidebar:not(.right-sidebar--rail) {
-		/* 画布优先：默认不占位，图标栏 40px */
-		width: 40px;
-		padding: 4px 2px;
-		position: relative;
-		z-index: 900;
-	}
-
-	/* 手动展开的侧栏只在组件自身加 --expanded，宽度随组件状态切换，无需全局标记 */
-	.right-sidebar--expanded:not(.right-sidebar--rail) {
-		position: absolute;
-		top: 0;
-		right: 0;
-		bottom: 0;
-		width: 200px;
-		background: rgba(8, 18, 32, 0.96);
-		box-shadow: -8px 0 24px rgba(0, 10, 30, 0.6);
-	}
-
-	.right-sidebar .collapsible-panel__header--vertical {
-		height: 32px;
+		width: 232px;
 	}
 }
 
-.sidebar-panel-section {
-	padding: 8px 10px;
-	background: rgba(10, 30, 50, 0.4);
-	border: 1px solid rgba(43, 66, 97, 0.4);
-	border-radius: 4px;
+/* ====== 收起按钮 ====== */
+
+.right-sidebar__toggle {
+	width: 26px;
+	height: 26px;
 }
 
-.sidebar-header-row {
-	padding: 6px 8px;
-	background: rgba(10, 30, 50, 0.3);
-	border-radius: 4px;
+.right-sidebar__rail-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: transparent;
+	color: #8ba4c7;
+	cursor: pointer;
+	flex-shrink: 0;
+	transition: color 0.12s, background 0.12s, border-color 0.12s;
 }
 
-.sidebar-info-row {
-	padding: 4px 8px;
-	background: rgba(20, 40, 60, 0.3);
-	border-radius: 4px;
+.right-sidebar__rail-btn:hover {
+	color: #e6f2ff;
+	background: rgba(74, 158, 255, 0.1);
+	border-color: rgba(74, 158, 255, 0.25);
 }
+
+.right-sidebar__rail-btn:focus-visible {
+	outline: 1px solid #4a9eff;
+	outline-offset: 1px;
+}
+
+/* ====== 收起态：44px 图标轨（尺寸与配色对齐 combat-hud__rail） ====== */
+
+.right-sidebar--rail {
+	width: 44px;
+	padding: 6px 0;
+	align-items: center;
+	gap: 3px;
+}
+
+.right-sidebar--rail .right-sidebar__rail-btn {
+	width: 32px;
+	height: 30px;
+	border-radius: 5px;
+}
+
+.right-sidebar__rail-tabs {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 3px;
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: none;
+	width: 100%;
+}
+
+.right-sidebar__rail-tabs::-webkit-scrollbar {
+	display: none;
+}
+
+.right-sidebar__rail-tab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 30px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: transparent;
+	color: #8ba4c7;
+	cursor: pointer;
+	flex-shrink: 0;
+	transition: color 0.12s, background 0.12s, border-color 0.12s;
+}
+
+.right-sidebar__rail-tab:hover {
+	color: #e6f2ff;
+	background: rgba(74, 158, 255, 0.1);
+	border-color: rgba(74, 158, 255, 0.25);
+}
+
+.right-sidebar__rail-tab:focus-visible {
+	outline: 1px solid #4a9eff;
+	outline-offset: 1px;
+}
+
+.right-sidebar__rail-tab--active {
+	color: #4a9eff;
+	background: rgba(74, 158, 255, 0.16);
+	border-color: rgba(74, 158, 255, 0.55);
+	box-shadow: inset 0 0 10px rgba(74, 158, 255, 0.18);
+}
+
+/* ====== 窄高窗口：641px 高时五个面板都不被裁切 ====== */
+
+/* 预设 / 视图 / 修改 / DM 的根节点用 height:100% 撑满，窄高时收缩到内容高度，
+   让各面板自己的滚动区生效；预设的搜索框与部署按钮在滚动区外，始终可见 */
+@media (max-height: 720px) {
+	.right-sidebar .collapsible-panel__tab-pane > * {
+		height: auto !important;
+		min-height: 0;
+	}
+}
+
+/* ====== 视图面板图层网格（侧栏内部通用块） ====== */
 
 .layer-grid {
 	display: grid;
@@ -226,32 +160,4 @@
 
 .layer-grid-item:hover {
 	background: rgba(74, 158, 255, 0.1);
-}
-
-.sidebar-layer-toggle {
-	padding: 4px 6px;
-	border-radius: 4px;
-	cursor: pointer;
-	transition: background 0.15s;
-}
-
-.sidebar-layer-toggle:hover {
-	background: rgba(74, 158, 255, 0.1);
-}
-
-.sidebar-edit-section {
-	padding: 6px 8px;
-	background: rgba(10, 30, 50, 0.3);
-	border-radius: 4px;
-}
-
-.sidebar-preset-item {
-	padding: 6px 8px;
-	border-radius: 4px;
-	cursor: pointer;
-	transition: all 0.15s;
-}
-
-.sidebar-preset-item:hover {
-	background: rgba(26, 45, 66, 0.4);
 }

@@ -17,7 +17,6 @@ import { useSelectedShip } from "@/hooks/useSelectedShip";
 import { getShipGateReason } from "@/hooks/useShipControl";
 import { useGamePlayerId } from "@/state/stores/gameStore";
 import { DamageType, GAME_RULES } from "@vt/data";
-import "./battle-panel-row.css";
 import "./shield-panel.css";
 
 const DAMAGE_TYPE_INFO: Record<DamageType, { label: string; color: string; multiplier: number }> = {
@@ -48,16 +47,17 @@ function compassPoint(r: number, deg: number) {
 
 export interface ShieldPanelProps {
 	canControl?: boolean;
+	shipId?: string;
 }
 
 type Feedback = { kind: "ok" | "error"; text: string } | null;
 
-export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) => {
+export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true, shipId: shipIdOverride }) => {
 	const { isAvailable, sendShieldToggle, sendShieldRotate, sendVent } = useGameAction();
 	const { setShieldDirectionPreview } = useUIStore();
 	const playerId = useGamePlayerId();
 
-	const ship = useSelectedShip();
+	const ship = useSelectedShip(shipIdOverride);
 	const runtime = ship?.runtime;
 	const hasShip = Boolean(runtime);
 	const shieldSpec = ship?.spec.shield ?? null;
@@ -213,22 +213,22 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 		});
 	}, [fluxLeft, efficiency]);
 
-	/* ---------- 空态 ---------- */
 	if (!hasShip) {
 		return (
-			<Box className="battle-row battle-row--empty">
-				<Shield size={16} style={{ color: "#4a6a8a" }} />
-				<Text size="2" color="gray">未选择舰船</Text>
+			<Box className="sp-empty" role="status">
+				<Shield size={22} style={{ color: "#4a9eff" }} />
+				<Text className="sp-empty__title">未选择舰船</Text>
+				<Text className="sp-empty__hint">在战术图上点击一艘舰船，这里会显示护盾开关、朝向与辐能</Text>
 			</Box>
 		);
 	}
 
 	if (!hasShield) {
 		return (
-			<Box className="battle-row battle-row--empty">
-				<Shield size={16} style={{ color: "#4a6a8a" }} />
-				<Text size="2" color="gray">该舰船未装备护盾</Text>
-				<Text size="1" color="gray">攻击只会由船体与护甲结算</Text>
+			<Box className="sp-empty" role="status">
+				<Shield size={22} style={{ color: "#6b8aaa" }} />
+				<Text className="sp-empty__title">该舰船未装备护盾</Text>
+				<Text className="sp-empty__hint">攻击只会由船体与护甲结算</Text>
 			</Box>
 		);
 	}
@@ -236,84 +236,93 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 	const fluxPct = (n: number) => (fluxCap > 0 ? Math.min(100, (n / fluxCap) * 100) : 0);
 	const projectStart = Math.min(fluxPct(fluxTotal), fluxPct(projection.total));
 
+	const stateBadge = destroyed ? (
+		<Badge size="1" color="red" style={{ marginLeft: "auto" }}>已摧毁</Badge>
+	) : overloaded ? (
+		<Badge size="1" color="red" style={{ marginLeft: "auto" }}>过载</Badge>
+	) : venting ? (
+		<Badge size="1" color="purple" variant="soft" style={{ marginLeft: "auto" }}>排散中</Badge>
+	) : null;
+
 	return (
-		<Box className="battle-row">
-			{/* 列 1：开关 */}
-			<Box className="battle-col" style={{ flex: 0.9, minWidth: 116, maxWidth: 160 }}>
-				<Box className="battle-col__header">
+		<Box className="sp-panel" data-ship-id={ship?.$id}>
+			{/* 开关与状态 */}
+			<Box className="sp-cell sp-cell--power">
+				<Box className="sp-cell__head">
 					<Shield size={12} style={{ color: active ? "#4a9eff" : "#6b8aaa" }} />
 					<Text size="1" weight="bold">护盾</Text>
-					<Badge size="1" color={active ? "blue" : "gray"} variant="soft" style={{ marginLeft: "auto" }}>
+					<Badge size="1" color={active ? "blue" : "gray"} variant="soft">
 						{isOmni ? "全向" : `${arc}°`}
 					</Badge>
+					{stateBadge}
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 6px" }}>
-					<Box className="mp-actions-col">
-						<button
-							type="button"
-							className="mp-shield-power"
-							aria-pressed={active}
-							disabled={!canToggle || busy !== null}
-							onClick={handleToggle}
-							title={toggleLock ?? (active ? "点击关闭护盾" : "点击开启护盾")}
-						>
-							<Shield size={20} style={{ color: active ? "#4a9eff" : "#6b8aaa", flexShrink: 0 }} />
-							<Box className="mp-shield-power__state">
-								<strong style={{ color: active ? "#e6f2ff" : "#8ba4c7" }}>
-									{busy === "toggle" ? "提交中" : active ? "已开启" : "已关闭"}
-								</strong>
-								<span>{active ? (isOmni ? `每回合 +${upkeep} 软辐能` : `${storedDirection}° 定向`) : "不消耗辐能"}</span>
-							</Box>
-						</button>
+				<Box className="sp-cell__body">
+					<button
+						type="button"
+						className="mp-shield-power"
+						aria-pressed={active}
+						disabled={!canToggle || busy !== null}
+						onClick={handleToggle}
+						title={toggleLock ?? (active ? "点击关闭护盾" : "点击开启护盾")}
+					>
+						<Shield size={20} style={{ color: active ? "#4a9eff" : "#6b8aaa", flexShrink: 0 }} />
+						<Box className="mp-shield-power__state">
+							<strong style={{ color: active ? "#e6f2ff" : "#8ba4c7" }}>
+								{busy === "toggle" ? "提交中" : active ? "已开启" : "已关闭"}
+							</strong>
+							<span>{active ? (isOmni ? `每回合 +${upkeep} 软辐能` : `${storedDirection}° 定向`) : "不消耗辐能"}</span>
+						</Box>
+					</button>
 
-						{!baseAllowed && gateReason ? (
-							<Box className={`mp-gate ${gateReason === "舰船已摧毁" || gateReason === "未连接房间" ? "mp-gate--hard" : ""}`} role="status">
-								<Lock size={11} style={{ flexShrink: 0, marginTop: 1 }} />
-								<Text size="1" style={{ color: "inherit" }}>{gateReason}</Text>
-							</Box>
-						) : toggleLock ? (
-							<Box className="mp-shield-lock" role="status">
-								<Lock size={11} style={{ flexShrink: 0 }} />
-								<Text size="1" style={{ color: "inherit" }}>{toggleLock}</Text>
-							</Box>
-						) : ventLock && !active ? (
-							<Text className="mp-hint">{ventLock}</Text>
-						) : (
-							<Text className="mp-hint">开启后承受伤害，改为硬辐能{upkeep > 0 ? `，每回合维持 +${upkeep}` : ""}</Text>
-						)}
+					{!baseAllowed && gateReason ? (
+						<Box className={`mp-gate ${gateReason === "舰船已摧毁" || gateReason === "未连接房间" ? "mp-gate--hard" : ""}`} role="status">
+							<Lock size={11} style={{ flexShrink: 0, marginTop: 1 }} />
+							<Text size="1" style={{ color: "inherit" }}>{gateReason}</Text>
+						</Box>
+					) : toggleLock ? (
+						<Box className="mp-shield-lock" role="status">
+							<Lock size={11} style={{ flexShrink: 0 }} />
+							<Text size="1" style={{ color: "inherit" }}>{toggleLock}</Text>
+						</Box>
+					) : !active && ventLock ? (
+						<Text className="mp-hint">{ventLock}</Text>
+					) : (
+						<Text className="mp-hint">开启后承受伤害，改为硬辐能{upkeep > 0 ? `，每回合维持 +${upkeep}` : ""}</Text>
+					)}
 
-						<Tooltip content={ventLock ?? "立即清空全部辐能，本回合护盾关闭，过载即刻解除"}>
-							<Box>
-								<Button
-									size="1"
-									variant={venting ? "solid" : "soft"}
-									color="purple"
-									onClick={handleVent}
-									disabled={!canVent || busy !== null}
-									style={{ width: "100%" }}
-								>
-									<Wind size={12} /> {busy === "vent" ? "排散中" : "排散辐能"}
-								</Button>
-							</Box>
-						</Tooltip>
-						{ventLock && (
-							<Text className="mp-hint">{ventLock}</Text>
-						)}
-					</Box>
+					<Tooltip content={ventLock ?? "立即清空全部辐能，本回合护盾关闭，过载即刻解除"}>
+						<Box style={{ flexShrink: 0 }}>
+							<Button
+								size="1"
+								variant={venting ? "solid" : "soft"}
+								color="purple"
+								onClick={handleVent}
+								disabled={!canVent || busy !== null}
+								style={{ width: "100%" }}
+							>
+								<Wind size={12} /> {busy === "vent" ? "排散中" : "排散辐能"}
+							</Button>
+						</Box>
+					</Tooltip>
+					{ventLock && <Text className="mp-hint">{ventLock}</Text>}
 				</Box>
 			</Box>
 
-			<Box className="battle-divider" />
-
-			{/* 列 2：朝向 */}
-			<Box className="battle-col" style={{ flex: 1, minWidth: 148 }}>
-				<Box className="battle-col__header">
+			{/* 朝向 */}
+			<Box className="sp-cell sp-cell--dir">
+				<Box className="sp-cell__head">
 					<Text size="1" weight="bold">朝向</Text>
-					{(fixed || isOmni) && <Badge size="1" color="gray" variant="soft" style={{ marginLeft: "auto" }}>{fixed ? "固定" : "全向"}</Badge>}
-					{pending && <Badge size="1" color="amber" style={{ marginLeft: "auto" }}>待确认</Badge>}
+					{fixed || isOmni ? (
+						<Badge size="1" color="gray" variant="soft">{fixed ? "固定" : "全向"}</Badge>
+					) : (
+						<>
+							{pending && <Badge size="1" color="amber">待确认</Badge>}
+							<Text size="1" color="gray" style={{ marginLeft: "auto" }}>{storedDirection}°</Text>
+						</>
+					)}
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 6px" }}>
-					<Flex gap="6px" align="start">
+				<Box className="sp-cell__body">
+					<Box className="sp-dir">
 						<Compass
 							direction={draftDir}
 							arc={arc}
@@ -325,19 +334,17 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 							<Box className="mp-dir-readout">
 								<strong>{isOmni ? "全向" : draftDir}</strong>
 								{!isOmni && <span>°</span>}
+								{pending && (
+									<span className="mp-dir-delta" aria-live="polite">
+										{delta >= 0 ? "顺" : "逆"}{Math.abs(delta)}°
+									</span>
+								)}
 							</Box>
-							{pending ? (
-								<Text className="mp-dir-delta" aria-live="polite">
-									{delta >= 0 ? "顺时针" : "逆时针"} {Math.abs(delta)}°
-								</Text>
-							) : !isOmni && !fixed ? (
-								<Text className="mp-hint">当前 {storedDirection}°</Text>
-							) : null}
 
 							{!fixed && !isOmni ? (
 								<>
-									<Box className="mp-step-btns">
-										{[-90, -45, -DIRECTION_STEP].map((d) => (
+									<Box className="mp-step-btns" role="group" aria-label="按步长调整朝向">
+										{[-90, -45, -DIRECTION_STEP, DIRECTION_STEP, 45, 90].map((d) => (
 											<Button
 												key={d}
 												size="1"
@@ -345,24 +352,9 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 												color="gray"
 												disabled={!canRotate}
 												onClick={() => handlePreview(draftDir + d)}
-												aria-label={`逆时针 ${Math.abs(d)} 度`}
+												aria-label={`${d < 0 ? "逆时针" : "顺时针"} ${Math.abs(d)} 度`}
 											>
-												{`-${Math.abs(d)}°`}
-											</Button>
-										))}
-									</Box>
-									<Box className="mp-step-btns">
-										{[DIRECTION_STEP, 45, 90].map((d) => (
-											<Button
-												key={d}
-												size="1"
-												variant="soft"
-												color="gray"
-												disabled={!canRotate}
-												onClick={() => handlePreview(draftDir + d)}
-												aria-label={`顺时针 ${d} 度`}
-											>
-												{`+${d}°`}
+												{d > 0 ? `+${d}°` : `${d}°`}
 											</Button>
 										))}
 									</Box>
@@ -377,36 +369,34 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 										disabled={!canRotate}
 										aria-label="护盾朝向滑块"
 									/>
-									<input
-										className="mp-input"
-										type="text"
-										inputMode="numeric"
-										pattern="[0-9]*"
-										value={String(draftDir)}
-										aria-label="护盾朝向（度）"
-										disabled={!canRotate}
-										onChange={(e) => {
-											const v = Number(e.target.value);
-											if (e.target.value.trim() !== "" && Number.isFinite(v) && v >= 0 && v <= 360) handlePreview(v);
-										}}
-																		onKeyDown={(e) => { if (e.key === "Enter") void handleConfirmRotate(); }}
-									/>
-									{pending && canRotate && (
-										<Button size="1" variant="solid" color="green" onClick={handleConfirmRotate} disabled={busy !== null}>
-											<Check size={12} /> 确认朝向
+									<Box className="mp-input-row">
+										<input
+											className="mp-input"
+											type="text"
+											inputMode="numeric"
+											pattern="[0-9]*"
+											value={String(draftDir)}
+											aria-label="护盾朝向（度）"
+											disabled={!canRotate}
+											onChange={(e) => {
+												const v = Number(e.target.value);
+												if (e.target.value.trim() !== "" && Number.isFinite(v) && v >= 0 && v <= 360) handlePreview(v);
+											}}
+											onKeyDown={(e) => { if (e.key === "Enter") void handleConfirmRotate(); }}
+										/>
+										<Button size="1" variant={pending ? "solid" : "soft"} color="green" onClick={handleConfirmRotate} disabled={!canRotate || !pending || busy !== null}>
+											<Check size={12} /> 确认
 										</Button>
-									)}
-									{rotateLock && (
-										<Text className="mp-hint mp-hint--warn">{rotateLock}</Text>
-									)}
+									</Box>
+									{rotateLock && <Text className="mp-hint mp-hint--warn">{rotateLock}</Text>}
 								</>
 							) : (
 								<Text className="mp-hint">{fixed ? "护盾固定在船首方向" : `覆盖 ${arc}° 全向，无需选择方向`}</Text>
 							)}
 						</Box>
-					</Flex>
+					</Box>
 					{feedback && (
-						<Flex className={feedback.kind === "error" ? "mp-flash mp-flash--error" : "mp-flash"} gap="1" role="status" aria-live="polite" style={{ marginTop: "auto" }}>
+						<Flex className={feedback.kind === "error" ? "mp-flash mp-flash--error" : "mp-flash"} gap="1" role="status" aria-live="polite">
 							{feedback.kind === "ok" ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
 							<Text size="1" style={{ color: "inherit" }}>{feedback.text}</Text>
 						</Flex>
@@ -414,26 +404,15 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 				</Box>
 			</Box>
 
-			<Box className="battle-divider" />
-
-			{/* 列 3：辐能 */}
-			<Box className="battle-col" style={{ flex: 1.2, minWidth: 168 }}>
-				<Box className="battle-col__header">
+			{/* 辐能 */}
+			<Box className="sp-cell sp-cell--flux">
+				<Box className="sp-cell__head">
 					<Zap size={12} style={{ color: overloaded ? "#e74c3c" : "#ffaa00" }} />
 					<Text size="1" weight="bold">辐能</Text>
-					{overloaded && (
-						<Badge size="1" color="red" style={{ marginLeft: "auto" }}>
-							<AlertTriangle size={9} /> 过载
-						</Badge>
-					)}
-					{venting && <Badge size="1" color="purple" variant="soft" style={{ marginLeft: "auto" }}>排散中</Badge>}
+					<Text size="1" color={overloaded ? "red" : "gray"} style={{ marginLeft: "auto" }}>{fluxTotal}/{fluxCap}</Text>
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 6px" }}>
+				<Box className="sp-cell__body">
 					<Box className="mp-flux">
-						<Box className="mp-flux__head">
-							<Text size="1" color="gray">当前</Text>
-							<strong>{fluxTotal}/{fluxCap}</strong>
-						</Box>
 						<Box
 							className="mp-flux__track"
 							role="progressbar"
@@ -460,23 +439,21 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 						</Box>
 
 						<Box className="mp-stat-grid">
-							<Box className="mp-stat"><span>容量</span><span>{fluxCap}</span></Box>
 							<Box className="mp-stat"><span>余量</span><span style={{ color: fluxLeft < fluxCap * 0.2 ? "#ff8a8a" : undefined }}>{fluxLeft}</span></Box>
 							<Box className="mp-stat"><span>辐散</span><span>{dissipation}/回合</span></Box>
-							<Box className="mp-stat"><span>效率</span><span>{efficiency.toFixed(1)}</span></Box>
 						</Box>
 
 						{overloaded ? (
 							<Box className="mp-gate mp-gate--hard" role="status">
 								<AlertTriangle size={11} style={{ flexShrink: 0, marginTop: 1 }} />
 								<Box>
-									<Text size="1" style={{ color: "inherit", display: "block" }}>过载：护盾已强制关闭，本回合不能再开</Text>
-									<Text size="1" style={{ color: "#ffb3b3", display: "block" }}>排散辐能可立即解除；否则回合末按辐散恢复</Text>
+									<Text size="1" style={{ color: "inherit", display: "block" }}>过载：护盾强制关闭，本回合不能再开</Text>
+									<Text size="1" style={{ color: "#ffb3b3", display: "block" }}>排散辐能可立即解除</Text>
 								</Box>
 							</Box>
 						) : active ? (
 							<Text className="mp-hint">
-								维持 {upkeep}／回合{projection.softChange < 0 ? `，软辐能净 ${projection.softChange}` : ""}
+								维持 {upkeep}/回合
 								{projection.willOverload ? "，回合末将过载" : `，回合末约 ${projection.total}`}
 							</Text>
 						) : (
@@ -484,22 +461,17 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 								关闭时按辐散下降{projection.willOverload ? "" : `，回合末约 ${projection.total}`}
 							</Text>
 						)}
-						{fluxHard > 0 && !active && (
-							<Text className="mp-hint">硬辐能共 {fluxHard}，护盾关闭时每回合最多散 {dissipation}</Text>
-						)}
 					</Box>
 				</Box>
 			</Box>
 
-			<Box className="battle-divider" />
-
-			{/* 列 4：承伤 */}
-			<Box className="battle-col" style={{ flex: 1, minWidth: 132 }}>
-				<Box className="battle-col__header">
+			{/* 承伤上限 */}
+			<Box className="sp-cell sp-cell--dmg">
+				<Box className="sp-cell__head">
 					<Text size="1" weight="bold">承伤上限</Text>
 					{!active && <Badge size="1" color="gray" variant="soft" style={{ marginLeft: "auto" }}>护盾关闭</Badge>}
 				</Box>
-				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 6px" }}>
+				<Box className="sp-cell__body">
 					<Flex align="center" gap="2" className="mp-dmg-input">
 						<Text size="1" color="gray">单发伤害</Text>
 						<TextField.Root
@@ -514,7 +486,7 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 							aria-label="单发伤害"
 						/>
 					</Flex>
-					<Box>
+					<Box className="mp-dmg-list">
 						{damageRows.map(({ type, info, maxDamage }) => {
 							const hits = damageInput > 0 ? Math.floor(maxDamage / damageInput) : 0;
 							return (
@@ -532,10 +504,7 @@ export const ShieldPanel: React.FC<ShieldPanelProps> = ({ canControl = true }) =
 							);
 						})}
 					</Box>
-					<Text className="mp-hint">按剩余辐能 {fluxLeft} 估算，为理论上限</Text>
-					{!active && (
-						<Text className="mp-dmg-note">护盾关闭，当前不会拦截任何伤害</Text>
-					)}
+					<Text className="mp-hint">按剩余辐能 {fluxLeft} 估算，理论上限</Text>
 				</Box>
 			</Box>
 		</Box>

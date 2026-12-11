@@ -4,18 +4,12 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-	Box,
 	Button,
-	Flex,
 	Select,
 	Switch,
 	Tabs,
-	Text,
 	TextArea,
 	TextField,
-	Separator,
-	ScrollArea,
-	Card,
 } from "@radix-ui/themes";
 import { Save, Trash2, Code, Crosshair, Move, RotateCcw } from "lucide-react";
 import type { CombatToken, TokenRuntime, TokenSpec } from "@vt/data";
@@ -23,6 +17,7 @@ import { notify } from "@/ui/shared/Notification";
 import { useGameAction } from "@/hooks/useGameAction";
 import { useSelectedShip } from "@/hooks/useSelectedShip";
 import { useConnectedPlayers } from "@/state/stores/gameStore";
+import "./fixed-sidebar-panels.css";
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface RealityEditSidebarPanelProps {
@@ -244,235 +239,283 @@ export const RealityEditSidebarPanel: React.FC<RealityEditSidebarPanelProps> = (
 
 	if (!ship) {
 		return (
-			<Flex align="center" justify="center" style={{ height: "100%", minHeight: 150 }}>
-				<Text size="2" color="gray">选择舰船后可编辑</Text>
-			</Flex>
+			<div className="fsb-panel">
+				<div className="fsb-title-row">
+					<span className="fsb-title-row__title">修改</span>
+				</div>
+				<div className="fsb-sections">
+					<section className="fsb-section fsb-section--fill">
+						<div className="fsb-empty">
+							<span>选择舰船后可编辑</span>
+							<span className="fsb-hint">在画布或舰船列表中选中舰船</span>
+						</div>
+					</section>
+				</div>
+			</div>
 		);
 	}
 
-	return (
-		<Flex direction="column" gap="2" style={{ height: "100%" }}>
-			{/* 锁定/编辑开关 */}
-			<Card style={{ padding: "6px 8px", flexShrink: 0 }}>
-				<Flex align="center" justify="between">
-					<Text size="1" weight="bold">
-						{ship.runtime.displayName ?? ship.metadata?.name ?? ship.$id.slice(-6)}
-					</Text>
-					<Flex align="center" gap="2">
-						<Text size="1" color="gray">编辑</Text>
-						<Switch size="1" checked={editMode} onCheckedChange={setEditMode} />
-					</Flex>
-				</Flex>
-			</Card>
+	const shipLabel = ship.runtime.displayName ?? ship.metadata?.name ?? ship.$id.slice(-6);
+	const jsonFixable = activeTab === "json" && editMode;
 
-			{/* Tab 切换 */}
+	return (
+		<div className="fsb-panel">
+			{/* 标题 + 编辑开关：常驻，不随表单滚动 */}
+			<div className="fsb-title-row">
+				<span className="fsb-title-row__title" title={shipLabel}>{shipLabel}</span>
+				<span className="fsb-title-row__spacer" />
+				<label className="fsb-row" style={{ gap: 4, cursor: "pointer", flexShrink: 0 }}>
+					<span className="fsb-title-row__meta">编辑</span>
+					<Switch size="1" checked={editMode} onCheckedChange={setEditMode} aria-label="编辑模式" />
+				</label>
+			</div>
+
 			<Tabs.Root value={activeTab} onValueChange={setActiveTab}>
-				<Tabs.List style={{ width: "100%" }}>
+				<Tabs.List size="1" style={{ width: "100%" }}>
 					<Tabs.Trigger value="runtime" style={{ flex: 1, justifyContent: "center" }}>
-						<Move size={12} /> 状态
+						<Move size={11} /> 状态
 					</Tabs.Trigger>
 					<Tabs.Trigger value="spec" style={{ flex: 1, justifyContent: "center" }}>
-						<Crosshair size={12} /> 规格
+						<Crosshair size={11} /> 规格
 					</Tabs.Trigger>
 					<Tabs.Trigger value="json" style={{ flex: 1, justifyContent: "center" }}>
-						<Code size={12} /> JSON
+						<Code size={11} /> JSON
 					</Tabs.Trigger>
 				</Tabs.List>
 			</Tabs.Root>
 
-			{/* Tab 内容（滚动区） */}
-			<Box style={{ flex: 1, minHeight: 0 }}>
-				<ScrollArea style={{ height: "100%" }}>
-					<Flex direction="column" gap="2">
-						{activeTab === "runtime" && runtimeDraft && (
-							<>
-								<Card style={{ padding: "6px 8px" }}>
-									<Text size="1" weight="bold" color="gray" mb="1">基础</Text>
-									<Flex direction="column" gap="1">
-										<Flex align="center" gap="1">
-											<Text size="1" color="gray" style={{ width: 36 }}>船体</Text>
-											<TextField.Root
-												size="1"
-												type="number"
-												value={runtimeDraft.hull}
-												onChange={(e) => updateRuntime("hull", Math.max(0, Number(e.target.value) || 0))}
-												disabled={!editMode}
-												style={{ width: 50 }}
-											/>
-											<Text size="1" color="gray">/ {ship.spec.maxHitPoints}</Text>
-										</Flex>
-										<Flex align="center" gap="1">
-											<Text size="1" color="gray" style={{ width: 36 }}>软辐</Text>
-											<TextField.Root
-												size="1"
-												type="number"
-												value={runtimeDraft.fluxSoft}
-												onChange={(e) => updateRuntime("fluxSoft", Math.max(0, Number(e.target.value) || 0))}
-												disabled={!editMode}
-												style={{ width: 50 }}
-											/>
-											<Text size="1" color="gray" style={{ width: 36 }}>硬辐</Text>
-											<TextField.Root
-												size="1"
-												type="number"
-												value={runtimeDraft.fluxHard}
-												onChange={(e) => updateRuntime("fluxHard", Math.max(0, Number(e.target.value) || 0))}
-												disabled={!editMode}
-												style={{ width: 50 }}
-											/>
-										</Flex>
-									</Flex>
-								</Card>
+			{/* 表单：全高独立滚动，保存按钮不随之滚走 */}
+			<div className="fsb-scroll">
+				{activeTab === "runtime" && runtimeDraft && (
+					<div className="fsb-sections">
+						<section className="fsb-section">
+							<div className="fsb-section__head">基础</div>
+							<div className="fsb-section__body">
+								<div className="fsb-row">
+									<span className="fsb-field__label">船体</span>
+									<TextField.Root
+										size="1"
+										type="number"
+										className="fsb-input"
+										value={runtimeDraft.hull}
+										onChange={(e) => updateRuntime("hull", Math.max(0, Number(e.target.value) || 0))}
+										disabled={!editMode}
+										style={{ width: 64 }}
+									/>
+									<span className="fsb-hint fsb-num">/ {ship.spec.maxHitPoints}</span>
+								</div>
+								<div className="fsb-row">
+									<span className="fsb-field__label">软辐</span>
+									<TextField.Root
+										size="1"
+										type="number"
+										className="fsb-input"
+										value={runtimeDraft.fluxSoft}
+										onChange={(e) => updateRuntime("fluxSoft", Math.max(0, Number(e.target.value) || 0))}
+										disabled={!editMode}
+										style={{ width: 64 }}
+									/>
+									<span className="fsb-field__label">硬辐</span>
+									<TextField.Root
+										size="1"
+										type="number"
+										className="fsb-input"
+										value={runtimeDraft.fluxHard}
+										onChange={(e) => updateRuntime("fluxHard", Math.max(0, Number(e.target.value) || 0))}
+										disabled={!editMode}
+										style={{ width: 64 }}
+									/>
+								</div>
+							</div>
+						</section>
 
-								<Card style={{ padding: "6px 8px" }}>
-									<Text size="1" weight="bold" color="gray" mb="1">位置</Text>
-									<Flex direction="column" gap="1">
-										<Flex align="center" gap="1">
-											<Text size="1" color="gray" style={{ width: 36 }}>X</Text>
-											<TextField.Root
-												size="1"
-												type="number"
-												value={runtimeDraft.position.x}
-												onChange={(e) => updateRuntimeNested("position", "x", Number(e.target.value) || 0)}
-												disabled={!editMode}
-												style={{ width: 60 }}
-											/>
-											<Text size="1" color="gray" style={{ width: 36 }}>Y</Text>
-											<TextField.Root
-												size="1"
-												type="number"
-												value={runtimeDraft.position.y}
-												onChange={(e) => updateRuntimeNested("position", "y", Number(e.target.value) || 0)}
-												disabled={!editMode}
-												style={{ width: 60 }}
-											/>
-										</Flex>
-										<Flex align="center" gap="1">
-											<Text size="1" color="gray" style={{ width: 36 }}>朝向</Text>
-											<TextField.Root
-												size="1"
-												type="number"
-												value={runtimeDraft.heading}
-												onChange={(e) => updateRuntime("heading", Number(e.target.value) || 0)}
-												disabled={!editMode}
-												style={{ width: 60 }}
-											/>
-											<Text size="1" color="gray">°</Text>
-										</Flex>
-									</Flex>
-								</Card>
+						<section className="fsb-section">
+							<div className="fsb-section__head">位置</div>
+							<div className="fsb-section__body">
+								<div className="fsb-row">
+									<span className="fsb-field__label">X</span>
+									<TextField.Root
+										size="1"
+										type="number"
+										className="fsb-input"
+										value={runtimeDraft.position.x}
+										onChange={(e) => updateRuntimeNested("position", "x", Number(e.target.value) || 0)}
+										disabled={!editMode}
+										style={{ width: 72 }}
+									/>
+									<span className="fsb-field__label">Y</span>
+									<TextField.Root
+										size="1"
+										type="number"
+										className="fsb-input"
+										value={runtimeDraft.position.y}
+										onChange={(e) => updateRuntimeNested("position", "y", Number(e.target.value) || 0)}
+										disabled={!editMode}
+										style={{ width: 72 }}
+									/>
+								</div>
+								<div className="fsb-row">
+									<span className="fsb-field__label">朝向</span>
+									<TextField.Root
+										size="1"
+										type="number"
+										className="fsb-input"
+										value={runtimeDraft.heading}
+										onChange={(e) => updateRuntime("heading", Number(e.target.value) || 0)}
+										disabled={!editMode}
+										style={{ width: 72 }}
+									/>
+									<span className="fsb-hint">度</span>
+								</div>
+							</div>
+						</section>
 
-								<Card style={{ padding: "6px 8px" }}>
-									<Text size="1" weight="bold" color="gray" mb="1">状态</Text>
-									<Flex direction="column" gap="1">
-										<Flex align="center" gap="2">
-											<Text size="1" color="gray">过载</Text>
-											<Switch size="1" checked={runtimeDraft.overloaded} onCheckedChange={(v) => updateRuntime("overloaded", v)} disabled={!editMode} />
-											<Text size="1" color="gray">摧毁</Text>
-											<Switch size="1" checked={runtimeDraft.destroyed} onCheckedChange={(v) => updateRuntime("destroyed", v)} disabled={!editMode} />
-										</Flex>
-										<Flex align="center" gap="2">
-											<Text size="1" color="gray">排热</Text>
-											<Switch size="1" checked={runtimeDraft.venting ?? false} onCheckedChange={(v) => updateRuntime("venting", v)} disabled={!editMode} />
-										</Flex>
-									</Flex>
-								</Card>
+						<section className="fsb-section">
+							<div className="fsb-section__head">状态</div>
+							<div className="fsb-section__body">
+								<div className="fsb-row" style={{ gap: 12 }}>
+									<label className="fsb-row" style={{ flex: "0 0 auto", gap: 4, cursor: editMode ? "pointer" : "default" }}>
+										<Switch size="1" checked={runtimeDraft.overloaded} onCheckedChange={(v) => updateRuntime("overloaded", v)} disabled={!editMode} />
+										<span className="fsb-toggle__label">过载</span>
+									</label>
+									<label className="fsb-row" style={{ flex: "0 0 auto", gap: 4, cursor: editMode ? "pointer" : "default" }}>
+										<Switch size="1" checked={runtimeDraft.destroyed} onCheckedChange={(v) => updateRuntime("destroyed", v)} disabled={!editMode} />
+										<span className="fsb-toggle__label">摧毁</span>
+									</label>
+									<label className="fsb-row" style={{ flex: "0 0 auto", gap: 4, cursor: editMode ? "pointer" : "default" }}>
+										<Switch size="1" checked={runtimeDraft.venting ?? false} onCheckedChange={(v) => updateRuntime("venting", v)} disabled={!editMode} />
+										<span className="fsb-toggle__label">排热</span>
+									</label>
+								</div>
+							</div>
+						</section>
 
-								<Card style={{ padding: "6px 8px" }}>
-									<Text size="1" weight="bold" color="gray" mb="1">所有者</Text>
-									<Select.Root value={selectedOwnerId} onValueChange={setSelectedOwnerId} disabled={!editMode}>
-										<Select.Trigger style={{ width: "100%" }} />
-										<Select.Content>
-											<Select.Item value="__none__">无所有者</Select.Item>
-											{playerList.map((p) => (
-												<Select.Item key={p.sessionId} value={p.sessionId}>
-													{p.nickname}{p.role === "HOST" && " [DM]"}
-												</Select.Item>
-											))}
-										</Select.Content>
-									</Select.Root>
-								</Card>
-							</>
-						)}
+						<section className="fsb-section">
+							<div className="fsb-section__head">所有者</div>
+							<div className="fsb-section__body">
+								<Select.Root value={selectedOwnerId} onValueChange={setSelectedOwnerId} disabled={!editMode}>
+									<Select.Trigger style={{ width: "100%" }} />
+									<Select.Content>
+										<Select.Item value="__none__">无所有者</Select.Item>
+										{playerList.map((p) => (
+											<Select.Item key={p.sessionId} value={p.sessionId}>
+												{p.nickname}{p.role === "HOST" && " [DM]"}
+											</Select.Item>
+										))}
+									</Select.Content>
+								</Select.Root>
+							</div>
+						</section>
+					</div>
+				)}
 
-						{activeTab === "spec" && specDraft && (
-							<>
-								<Card style={{ padding: "6px 8px" }}>
-									<Text size="1" weight="bold" color="gray" mb="1">战斗</Text>
-									<Flex direction="column" gap="1">
-										<Flex align="center" gap="1">
-											<Text size="1" color="gray" style={{ width: 60 }}>最大HP</Text>
-											<TextField.Root size="1" type="number" value={specDraft.maxHitPoints} onChange={(e) => updateSpec("maxHitPoints", Math.max(1, Number(e.target.value) || 1))} disabled={!editMode} style={{ width: 60 }} />
-										</Flex>
-										<Flex align="center" gap="1">
-											<Text size="1" color="gray" style={{ width: 60 }}>护甲/象限</Text>
-											<TextField.Root size="1" type="number" value={specDraft.armorMaxPerQuadrant} onChange={(e) => updateSpec("armorMaxPerQuadrant", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 60 }} />
-										</Flex>
-										<Flex align="center" gap="1">
-											<Text size="1" color="gray" style={{ width: 60 }}>辐能容量</Text>
-											<TextField.Root size="1" type="number" value={specDraft.fluxCapacity ?? 0} onChange={(e) => updateSpec("fluxCapacity", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 60 }} />
-										</Flex>
-									</Flex>
-								</Card>
+				{activeTab === "spec" && specDraft && (
+					<div className="fsb-sections">
+						<section className="fsb-section">
+							<div className="fsb-section__head">战斗</div>
+							<div className="fsb-section__body">
+								<div className="fsb-row">
+									<span className="fsb-field__label fsb-field__label--wide">最大HP</span>
+									<TextField.Root size="1" type="number" className="fsb-input" value={specDraft.maxHitPoints} onChange={(e) => updateSpec("maxHitPoints", Math.max(1, Number(e.target.value) || 1))} disabled={!editMode} style={{ width: 72 }} />
+								</div>
+								<div className="fsb-row">
+									<span className="fsb-field__label fsb-field__label--wide">护甲/象限</span>
+									<TextField.Root size="1" type="number" className="fsb-input" value={specDraft.armorMaxPerQuadrant} onChange={(e) => updateSpec("armorMaxPerQuadrant", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 72 }} />
+								</div>
+								<div className="fsb-row">
+									<span className="fsb-field__label fsb-field__label--wide">辐能容量</span>
+									<TextField.Root size="1" type="number" className="fsb-input" value={specDraft.fluxCapacity ?? 0} onChange={(e) => updateSpec("fluxCapacity", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 72 }} />
+								</div>
+							</div>
+						</section>
 
-								<Card style={{ padding: "6px 8px" }}>
-									<Text size="1" weight="bold" color="gray" mb="1">机动</Text>
-									<Flex direction="column" gap="1">
-										<Flex align="center" gap="1">
-											<Text size="1" color="gray" style={{ width: 60 }}>最大速度</Text>
-											<TextField.Root size="1" type="number" value={specDraft.maxSpeed} onChange={(e) => updateSpec("maxSpeed", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 60 }} />
-										</Flex>
-										<Flex align="center" gap="1">
-											<Text size="1" color="gray" style={{ width: 60 }}>最大转向</Text>
-											<TextField.Root size="1" type="number" value={specDraft.maxTurnRate} onChange={(e) => updateSpec("maxTurnRate", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 60 }} />
-										</Flex>
-									</Flex>
-								</Card>
-							</>
-						)}
+						<section className="fsb-section">
+							<div className="fsb-section__head">机动</div>
+							<div className="fsb-section__body">
+								<div className="fsb-row">
+									<span className="fsb-field__label fsb-field__label--wide">最大速度</span>
+									<TextField.Root size="1" type="number" className="fsb-input" value={specDraft.maxSpeed} onChange={(e) => updateSpec("maxSpeed", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 72 }} />
+								</div>
+								<div className="fsb-row">
+									<span className="fsb-field__label fsb-field__label--wide">最大转向</span>
+									<TextField.Root size="1" type="number" className="fsb-input" value={specDraft.maxTurnRate} onChange={(e) => updateSpec("maxTurnRate", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 72 }} />
+								</div>
+							</div>
+						</section>
 
-						{activeTab === "json" && (
-							<>
-								<TextArea
-									size="1"
-									value={jsonText}
-									onChange={(e) => { setJsonText(e.target.value); setJsonError(null); }}
-									disabled={!editMode}
-									style={{
-										width: "100%",
-										minHeight: 120,
-										fontFamily: '"Fira Code", monospace',
-										fontSize: 11,
-									}}
-								/>
-								{jsonError && <Text size="1" color="red">{jsonError}</Text>}
-								<Button size="1" variant="solid" color="green" onClick={handleJsonSave} disabled={!editMode} style={{ width: "100%" }}>
-									<Save size={12} /> 应用JSON
-								</Button>
-							</>
-						)}
+						<section className="fsb-section">
+							<div className="fsb-section__head">尺寸</div>
+							<div className="fsb-section__body">
+								<div className="fsb-row">
+									<span className="fsb-field__label fsb-field__label--wide">长</span>
+									<TextField.Root size="1" type="number" className="fsb-input" value={specDraft.length} onChange={(e) => updateSpec("length", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 72 }} />
+									<span className="fsb-field__label">宽</span>
+									<TextField.Root size="1" type="number" className="fsb-input" value={specDraft.width} onChange={(e) => updateSpec("width", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 72 }} />
+								</div>
+								<div className="fsb-row">
+									<span className="fsb-field__label fsb-field__label--wide">辐能耗散</span>
+									<TextField.Root size="1" type="number" className="fsb-input" value={specDraft.fluxDissipation ?? 0} onChange={(e) => updateSpec("fluxDissipation", Math.max(0, Number(e.target.value) || 0))} disabled={!editMode} style={{ width: 72 }} />
+								</div>
+							</div>
+						</section>
+					</div>
+				)}
 
-						{/* 编辑模式按钮 */}
-						{editMode && (
-							<Flex direction="column" gap="1" style={{ marginTop: 4 }}>
-								<Separator size="4" />
-								<Button size="1" variant="soft" color="green" onClick={handleQuickHeal} style={{ width: "100%" }}>修复</Button>
-								<Button size="1" variant="soft" color="orange" onClick={() => handleQuickDamage(100)} style={{ width: "100%" }}>-100伤害</Button>
-								<Button size="1" variant="soft" color="red" onClick={handleDelete} style={{ width: "100%" }}>
-									<Trash2 size={12} /> 删除
-								</Button>
-								<Button size="1" variant="soft" onClick={handleReset} style={{ width: "100%" }}>
-									<RotateCcw size={12} /> 重置
-								</Button>
-								<Button size="1" variant="solid" color="green" onClick={handleSave} style={{ width: "100%" }}>
-									<Save size={12} /> 保存
-								</Button>
-							</Flex>
-						)}
-					</Flex>
-				</ScrollArea>
-			</Box>
-		</Flex>
+				{activeTab === "json" && (
+					<div className="fsb-sections">
+						<section className="fsb-section fsb-section--fill">
+							<div className="fsb-section__head">
+								JSON
+								<span className="fsb-section__head-spacer" />
+								<span className="fsb-title-row__meta">{jsonText.length} 字符</span>
+							</div>
+							<TextArea
+								size="1"
+								value={jsonText}
+								onChange={(e) => { setJsonText(e.target.value); setJsonError(null); }}
+								disabled={!editMode}
+								style={{
+									flex: 1,
+									minHeight: 160,
+									width: "100%",
+									resize: "vertical",
+									fontFamily: '"Fira Code", monospace',
+									fontSize: 11,
+								}}
+							/>
+							{jsonError && <span className="fsb-hint fsb-danger">{jsonError}</span>}
+						</section>
+					</div>
+				)}
+			</div>
+
+			{/* 底栏：保存 / 应用始终可达 */}
+			<div className="fsb-footer">
+				{jsonFixable ? (
+					<Button size="1" variant="solid" color="green" onClick={handleJsonSave} style={{ flex: 1 }}>
+						<Save size={12} /> 应用 JSON
+					</Button>
+				) : (
+					<Button size="1" variant="solid" color="green" onClick={handleSave} disabled={!editMode} style={{ flex: 1 }}>
+						<Save size={12} /> 保存
+					</Button>
+				)}
+				<Button size="1" variant="soft" color="gray" onClick={handleReset}>
+					<RotateCcw size={12} /> 重置
+				</Button>
+			</div>
+
+			{/* 编辑模式下的快捷操作：危险项需确认 */}
+			{editMode && (
+				<div className="fsb-row">
+					<Button size="1" variant="soft" color="green" onClick={handleQuickHeal} style={{ flex: 1 }}>修复</Button>
+					<Button size="1" variant="soft" color="orange" onClick={() => handleQuickDamage(100)} style={{ flex: 1 }}>-100 伤害</Button>
+					<Button size="1" variant="soft" color="red" onClick={handleDelete} style={{ flexShrink: 0 }}>
+						<Trash2 size={12} />
+					</Button>
+				</div>
+			)}
+		</div>
 	);
 };
 

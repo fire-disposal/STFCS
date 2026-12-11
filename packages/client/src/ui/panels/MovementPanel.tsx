@@ -33,16 +33,17 @@ const SLIDER_STEP = 5;
 
 export interface MovementPanelProps {
 	canControl?: boolean;
+	shipId?: string;
 }
 
 type Feedback = { kind: "ok" | "error"; text: string } | null;
 
-export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true }) => {
+export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true, shipId: shipIdOverride }) => {
 	const { isAvailable, sendMove, sendRotate, sendAdvancePhase } = useGameAction();
 	const { setMovementPreview } = useUIStore();
 	const playerId = useGamePlayerId();
 
-	const ship = useSelectedShip();
+	const ship = useSelectedShip(shipIdOverride);
 	const hasShip = Boolean(ship?.runtime);
 	const movement = hasShip ? ship!.runtime.movement : null;
 	const currentPhase = movement?.currentPhase ?? "DONE";
@@ -290,9 +291,9 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true 
 			: direction === null ? "先选择方向" : translate === 0 ? "距离需大于 0" : null;
 
 	return (
-		<Box className="battle-row">
+		<Box className="battle-row mp-panel">
 			{/* 列 1：阶段与预算 */}
-			<Box className="battle-col" style={{ flex: 1, minWidth: 150 }}>
+			<Box className="battle-col mp-col mp-col--phases">
 				<Box className="battle-col__header">
 					<Text size="1" weight="bold">阶段</Text>
 					<Text size="1" color="gray" style={{ marginLeft: "auto" }}>
@@ -373,7 +374,7 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true 
 			<Box className="battle-divider" />
 
 			{/* 列 2：方向与数值 */}
-			<Box className="battle-col" style={{ flex: 1.4, minWidth: 190 }}>
+			<Box className="battle-col mp-col mp-col--input">
 				<Box className="battle-col__header">
 					<Text size="1" weight="bold">{isDone ? "本回合完成" : PHASE_INFO[currentPhase as PhaseType].label}</Text>
 					{currentPhaseLock && (
@@ -412,6 +413,12 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true 
 											aria-label={`船体朝向 ${Math.round(heading)} 度`}
 										/>
 									</Box>
+									{/* 窄容器：方向盘缩成一行四键，朝向由中央箭头姿态标注 */}
+									{(["forward", "backward", "left", "right"] as const).map((dir, index) => (
+										<Box key={`compact-${dir}`} gridColumn={String(index + 1)} gridRow="4" className="mp-dial__compact">
+											<DialButton dir={dir} selected={direction === dir} disabled={!canAct || isPhaseLockedDir(dir) || phaseRemaining <= 0} locked={isPhaseLockedDir(dir)} onClick={handleDirectionSelect} />
+										</Box>
+									))}
 									<Box gridColumn="3" gridRow="2">
 										<DialButton dir="right" selected={direction === "right"} disabled={!canAct || isPhaseLockedDir("right") || phaseRemaining <= 0} locked={isPhaseLockedDir("right")} onClick={handleDirectionSelect} />
 									</Box>
@@ -458,19 +465,21 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true 
 											<Text size="1" color="gray">选择箭头设定方向，再输入距离</Text>
 										</Flex>
 									)}
-									{translateIssue ? (
-										<Text className="mp-hint mp-hint--warn">{translateIssue}</Text>
-									) : (
-										<Text className="mp-hint">
-											{phaseRemaining === 0 ? `阶段 ${currentPhase} 预算已用完，可跳过` : `本阶段剩余 ${phaseRemaining}m，整数，步进 ${SLIDER_STEP}m`}
-										</Text>
-									)}
+									<Box className="mp-hint-slot">
+										{translateIssue ? (
+											<Text className="mp-hint mp-hint--warn">{translateIssue}</Text>
+										) : (
+											<Text className="mp-hint">
+												{phaseRemaining === 0 ? `阶段 ${currentPhase} 预算已用完，可跳过` : `本阶段剩余 ${phaseRemaining}m，整数，步进 ${SLIDER_STEP}m`}
+											</Text>
+										)}
+									</Box>
 								</Flex>
 							</Flex>
 
 							<Box className="mp-budget">
 								<Box className="mp-budget__head">
-									<Text size="1" color="gray">阶段 {currentPhase} 已用 {phaseUsed}m</Text>
+									<Text size="1" color="gray"><span className="mp-long">阶段 </span>{currentPhase} 已用 {phaseUsed}m</Text>
 									<strong>{phaseRemaining - translate}m</strong>
 								</Box>
 								<Box className="mp-budget__track">
@@ -526,12 +535,9 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true 
 									<RotateCw size={13} />
 								</Button>
 							</Flex>
-							<Text className={rotateIssue ? "mp-hint mp-hint--warn" : "mp-hint"}>
-								{rotateIssue ?? `剩余 ${turnRemaining}°，整数，步进 ${SLIDER_STEP}°`}
-							</Text>
 							<Box className="mp-budget">
 								<Box className="mp-budget__head">
-									<Text size="1" color="gray">阶段 B 已用 {turnUsed}°</Text>
+									<Text size="1" color="gray"><span className="mp-long">阶段 </span>B 已用 {turnUsed}°</Text>
 									<strong>{turnRemaining - Math.abs(rotate)}°</strong>
 								</Box>
 								<Box className="mp-budget__track">
@@ -545,6 +551,11 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true 
 									/>
 								</Box>
 							</Box>
+							<Box className="mp-hint-slot">
+								<Text className={rotateIssue ? "mp-hint mp-hint--warn" : "mp-hint"}>
+									{rotateIssue ?? `剩余 ${turnRemaining}°，整数，步进 ${SLIDER_STEP}°`}
+								</Text>
+							</Box>
 						</Flex>
 					)}
 				</Box>
@@ -553,12 +564,13 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true 
 			<Box className="battle-divider" />
 
 			{/* 列 3：指令 */}
-			<Box className="battle-col" style={{ flex: 0.8, minWidth: 104, maxWidth: 140 }}>
+			<Box className="battle-col mp-col mp-col--actions">
 				<Box className="battle-col__header">
 					<Text size="1" weight="bold">指令</Text>
 				</Box>
 				<Box className="battle-col__content" style={{ alignItems: "stretch", padding: "6px 6px" }}>
 					<Box className="mp-actions">
+					<Box className="mp-actions__main">
 						{gateReason && (
 							<Box
 								className={`mp-gate ${["舰船已摧毁", "未连接房间", "舰船数据缺失", "过载中，无法移动或转向"].some((r) => gateReason.startsWith(r)) ? "mp-gate--hard" : ""}`}
@@ -584,16 +596,19 @@ export const MovementPanel: React.FC<MovementPanelProps> = ({ canControl = true 
 						<Button size="1" variant="soft" color="gray" onClick={handleAdvancePhase} disabled={!canAct || busy} title="不移动，直接进入下一阶段">
 							<ChevronRight size={12} /> 跳过阶段
 						</Button>
+					</Box>
+					<Box className="mp-actions__status">
 						{feedback ? (
 							<Box className={`mp-flash ${feedback.kind === "error" ? "mp-flash--error" : ""}`} role="status" aria-live="polite">
 								{feedback.kind === "ok" ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
 								<Text size="1" style={{ color: "inherit" }}>{feedback.text}</Text>
 							</Box>
 						) : (
-							<Text className="mp-hint" style={{ marginTop: "auto" }}>
+							<Text className="mp-hint">
 								{lockedAll ? "另一组方向已锁定" : "执行后可继续移动，预算用完需跳过"}
 							</Text>
 						)}
+					</Box>
 					</Box>
 				</Box>
 			</Box>

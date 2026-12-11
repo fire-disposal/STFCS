@@ -66,9 +66,8 @@ export function useWeaponArcRendering(
 
 	const showWeaponArcs = useUIStore((state) => state.toggles.weaponArcs);
 	const show = options.show ?? showWeaponArcs;
-	const activeBottomTab = useUIStore((state) => state.activeBottomTab);
 	const selectedWeaponMountId = useUIStore((state) => state.selectedWeaponMountId);
-	const isWeaponPanelActive = activeBottomTab === "weapon";
+	const isWeaponPanelActive = selectedWeaponMountId !== null;
 
 	const HIGHLIGHT_ALPHA = 0.35;
 	const NORMAL_ALPHA = 0.08;

@@ -1,0 +1,265 @@
+/**
+ * 战斗 HUD：画布上的本地面板层
+ * 图标轨与面板接收指针事件，其余区域放行给地图。
+ */
+
+.combat-hud {
+	position: absolute;
+	inset: 0;
+	/* 高于标注工具条与骰子面板，浮层始终可操作 */
+	z-index: 120;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+/* ====== 舰船到面板的连线 ====== */
+
+.combat-hud__links {
+	position: absolute;
+	inset: 0;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.combat-hud__link {
+	fill: none;
+	stroke: rgba(74, 158, 255, 0.62);
+	stroke-width: 1;
+	stroke-dasharray: 3 4;
+	vector-effect: non-scaling-stroke;
+}
+
+.combat-hud__link-glow {
+	fill: none;
+	stroke: rgba(74, 158, 255, 0.16);
+	stroke-width: 4;
+	vector-effect: non-scaling-stroke;
+	filter: blur(1px);
+}
+
+.combat-hud__link-node {
+	fill: #4a9eff;
+	stroke: rgba(230, 242, 255, 0.9);
+	stroke-width: 1;
+}
+
+.combat-hud__link-tip {
+	fill: rgba(8, 22, 40, 0.95);
+	stroke: #4a9eff;
+	stroke-width: 1;
+}
+
+/* ====== 常驻图标轨 ====== */
+
+.combat-hud__rail {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	padding: 5px;
+	background: rgba(6, 16, 30, 0.92);
+	border: 1px solid rgba(74, 158, 255, 0.35);
+	border-radius: 8px;
+	box-shadow: 0 4px 18px rgba(0, 10, 30, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.2);
+	pointer-events: auto;
+	backdrop-filter: blur(4px);
+	/* 高于面板容器：面板自身 z-index 只在 .combat-hud__panel-layer 内生效 */
+	z-index: 1000;
+}
+
+.combat-hud__rail--idle {
+	opacity: 0.8;
+}
+
+.combat-hud__rail-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: transparent;
+	color: #8ba4c7;
+	cursor: pointer;
+	transition: color 0.12s, background 0.12s, border-color 0.12s;
+}
+
+.combat-hud__rail-btn:hover:not(:disabled) {
+	color: #e6f2ff;
+	background: rgba(74, 158, 255, 0.1);
+	border-color: rgba(74, 158, 255, 0.25);
+}
+
+.combat-hud__rail-btn--active {
+	color: #4a9eff;
+	background: rgba(74, 158, 255, 0.16);
+	border-color: rgba(74, 158, 255, 0.55);
+	box-shadow: inset 0 0 10px rgba(74, 158, 255, 0.18);
+}
+
+.combat-hud__rail-btn:disabled {
+	opacity: 0.35;
+	cursor: not-allowed;
+}
+
+/* ====== 浮层面板 ====== */
+
+/* 面板层独立堆叠上下文：面板间 z-index 只在这里排序，永远压不过图标轨 */
+.combat-hud__panel-layer {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+}
+
+.combat-hud__panel {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	background: rgba(7, 17, 31, 0.97);
+	border: 1px solid rgba(74, 158, 255, 0.42);
+	border-radius: 8px;
+	box-shadow:
+		0 18px 50px rgba(0, 6, 18, 0.7),
+		0 0 0 1px rgba(0, 0, 0, 0.3),
+		inset 0 1px 0 rgba(160, 200, 255, 0.06);
+	pointer-events: auto;
+	overflow: hidden;
+	isolation: isolate;
+	/* 位置逐帧跟随舰船与拖动，不留过渡动画 */
+	will-change: left, top;
+}
+
+/* 边缘空间不足以放下完整面板时，面板收敛到画布内，不产生横向溢出 */
+.combat-hud__panel--compact {
+	max-width: calc(100% - 8px);
+	max-height: calc(100% - 8px);
+}
+
+.combat-hud__panel--compact .combat-hud__panel-hint {
+	display: none;
+}
+
+.combat-hud__panel--dragging {
+	box-shadow:
+		0 22px 60px rgba(0, 6, 18, 0.78),
+		0 0 0 1px rgba(74, 158, 255, 0.55),
+		inset 0 1px 0 rgba(160, 200, 255, 0.1);
+	border-color: rgba(74, 158, 255, 0.62);
+}
+
+.combat-hud__panel--dragging .combat-hud__panel-head {
+	cursor: grabbing;
+}
+
+.combat-hud__panel-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+	height: 34px;
+	padding: 0 6px 0 4px;
+	background: linear-gradient(180deg, rgba(16, 36, 60, 0.95), rgba(8, 20, 36, 0.95));
+	border-bottom: 1px solid rgba(74, 158, 255, 0.24);
+	cursor: grab;
+	user-select: none;
+	touch-action: none;
+}
+
+.combat-hud__panel-head:active {
+	cursor: grabbing;
+}
+
+.combat-hud__rail-btn:focus-visible,
+.combat-hud__panel-close:focus-visible {
+	outline: 2px solid rgba(74, 158, 255, 0.8);
+	outline-offset: 1px;
+}
+
+.combat-hud__panel-close:focus-visible {
+	outline-offset: -1px;
+}
+
+.combat-hud__grip {
+	color: #546f8f;
+	flex-shrink: 0;
+}
+
+.combat-hud__panel-icon {
+	display: inline-flex;
+	color: #4a9eff;
+	flex-shrink: 0;
+}
+
+.combat-hud__panel-title {
+	color: #cfe8ff;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+.combat-hud__panel-hint {
+	margin-left: auto;
+	color: #546f8f;
+	font-size: 10px;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.combat-hud__panel-close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	margin-left: 2px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: #6b8aaa;
+	cursor: pointer;
+	flex-shrink: 0;
+	touch-action: none;
+}
+
+.combat-hud__panel-close:hover {
+	color: #ff8fa8;
+	background: rgba(255, 111, 143, 0.1);
+}
+
+.combat-hud__panel-body {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	padding: 8px;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(74, 158, 255, 0.3) transparent;
+}
+
+.combat-hud__panel-body .battle-row {
+	height: 100%;
+	min-height: 0;
+}
+
+.combat-hud__panel-body .battle-row--empty {
+	height: 100%;
+	min-height: 0;
+}
+
+/* 窄画布：隐藏拖动提示，头部只留标题与关闭按钮 */
+@media (max-width: 1200px) {
+	.combat-hud__panel-hint {
+		display: none;
+	}
+}
