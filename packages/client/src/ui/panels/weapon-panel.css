@@ -1,7 +1,7 @@
 /**
- * 武器面板样式
- * 四列布局：武器列表(1) | 武器信息(1.8) | 目标列表(1.6) | 开火按钮(0.5)
- * 信息列内部再分为左右两列子布局
+ * 武器火控面板样式
+ * 四列：挂载分组武器 | 参数与射界 | 目标与发数 | 指令
+ * 每个面板是独立滚动列，开火按钮固定在指令列底部。
  */
 
 .weapon-panel {
@@ -37,13 +37,23 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	padding: 4px 8px;
-	min-height: 28px;
+	padding: 3px 8px;
+	min-height: 26px;
+	flex-shrink: 0;
 	font-size: 11px;
 	font-weight: bold;
 	color: #cfe8ff;
 	background: rgba(20, 35, 60, 0.6);
 	border-bottom: 1px solid rgba(74, 158, 255, 0.15);
+}
+
+.weapon-col__count {
+	font-variant-numeric: tabular-nums;
+}
+
+.weapon-col__spacer {
+	flex: 1;
+	min-width: 0;
 }
 
 .weapon-col__content {
@@ -54,56 +64,63 @@
 	padding: 4px 6px;
 	min-height: 0;
 	overflow-y: auto;
-}
-
-/* 武器列表列在内容过多时可滚动 */
-.weapon-col--list {
-	overflow: hidden;
-}
-
-.weapon-col--list .weapon-col__content {
-	overflow-y: auto;
+	overflow-x: hidden;
 }
 
 /* ====== 列宽度比例 ====== */
 .weapon-col--list {
 	flex: 1;
-	min-width: 70px;
-	overflow: hidden;
+	min-width: 92px;
 }
 
 .weapon-col--info {
-	flex: 1.8;
-	min-width: 130px;
+	flex: 1.9;
+	min-width: 140px;
 }
 
 .weapon-col--targets {
-	flex: 1.6;
-	min-width: 110px;
+	flex: 1.8;
+	min-width: 150px;
 }
 
 .weapon-col--fire {
-	flex: 0.5;
-	min-width: 50px;
-	max-width: 70px;
-	padding: 0;
+	flex: 0 0 76px;
+	min-width: 76px;
 }
 
-.weapon-col--fire .fire-btn {
-	flex: 1;
-	height: auto;
+/* ====== 列1：按挂载分组的武器 ====== */
+.weapon-group {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
 }
 
-/* ====== 列1：武器列表 ====== */
+.weapon-group + .weapon-group {
+	margin-top: 4px;
+}
+
+.weapon-group__label {
+	font-size: 10px;
+	line-height: 14px;
+	color: #6b8aaa;
+	letter-spacing: 0.5px;
+	padding: 0 2px;
+}
+
 .weapon-item {
 	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 4px 6px;
+	flex-direction: column;
+	gap: 1px;
+	width: 100%;
+	padding: 3px 6px;
+	text-align: left;
 	background: rgba(26, 74, 122, 0.15);
 	border: 1px solid rgba(74, 158, 255, 0.2);
+	border-left-width: 2px;
 	border-radius: 3px;
 	cursor: pointer;
+	color: inherit;
+	font: inherit;
 	transition: background 0.15s, border-color 0.15s;
 }
 
@@ -112,98 +129,256 @@
 	border-color: rgba(74, 158, 255, 0.4);
 }
 
-.weapon-item--blocked {
-	opacity: 0.5;
-	cursor: not-allowed;
+.weapon-item:focus-visible,
+.weapon-chip:focus-visible,
+.target-row__main:focus-visible,
+.target-row__max:focus-visible {
+	outline: 1px solid #4a9eff;
+	outline-offset: 1px;
+}
+
+.weapon-item--ready {
+	border-left-color: #2ecc71;
+}
+
+.weapon-item--cooldown {
+	border-left-color: #f1c40f;
 }
 
 .weapon-item--fired {
-	opacity: 0.7;
+	border-left-color: #e67e22;
+	opacity: 0.8;
+}
+
+.weapon-item--disabled,
+.weapon-item--unavailable {
+	border-left-color: #e74c3c;
+	opacity: 0.65;
 }
 
 .weapon-item--selected {
 	border-color: #4a9eff;
-	background: rgba(74, 158, 255, 0.25);
-	box-shadow: 0 0 6px rgba(74, 158, 255, 0.3);
+	background: rgba(74, 158, 255, 0.2);
+	box-shadow: inset 0 0 0 1px rgba(74, 158, 255, 0.35);
+	opacity: 1;
 }
 
-/* 武器状态指示灯 */
-.weapon-indicator {
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	flex-shrink: 0;
-}
-
-.weapon-indicator--red {
-	background: #e74c3c;
-	box-shadow: 0 0 4px rgba(231, 76, 60, 0.5);
-}
-
-.weapon-indicator--yellow {
-	background: #f1c40f;
-	box-shadow: 0 0 4px rgba(241, 196, 15, 0.5);
-}
-
-.weapon-indicator--green {
-	background: #2ecc71;
-	box-shadow: 0 0 4px rgba(46, 204, 113, 0.5);
-}
-
-.weapon-indicator--blue {
-	background: #4a9eff;
-	box-shadow: 0 0 4px rgba(74, 158, 255, 0.6);
+.weapon-item__line {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
 }
 
 .weapon-item__name {
 	flex: 1;
+	min-width: 0;
 	font-size: 11px;
-	color: #cfe8ff;
+	color: #dcecff;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	line-height: 16px;
+}
+
+.weapon-item__meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	font-size: 10px;
+	line-height: 13px;
+	color: #6b8aaa;
+}
+
+.weapon-item__targets {
+	font-size: 10px;
+	color: #57d7a0;
+	white-space: nowrap;
+}
+
+.weapon-item__reason {
+	font-size: 10px;
+	line-height: 13px;
+	color: #e6a23c;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-/* ====== 列2：武器信息（两列子布局） ====== */
-.weapon-info__name {
-	font-size: 12px;
-	font-weight: bold;
+/* 状态徽标 */
+.weapon-status {
+	flex-shrink: 0;
+	font-size: 10px !important;
+	padding: 0 5px;
+	border-radius: 3px;
+	border: 1px solid currentColor;
+	background: transparent;
+}
+
+.weapon-status--ready {
+	color: #2ecc71;
+}
+
+.weapon-status--cooldown {
+	color: #f1c40f;
+}
+
+.weapon-status--fired {
+	color: #e67e22;
+}
+
+.weapon-status--unavailable {
+	color: #e74c3c;
+}
+
+/* 小切换按钮 */
+.weapon-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 0 6px;
+	height: 17px;
+	font-size: 10px;
+	line-height: 15px;
+	color: rgba(180, 200, 225, 0.8);
+	background: transparent;
+	border: 1px solid rgba(74, 158, 255, 0.25);
+	border-radius: 8px;
+	cursor: pointer;
+	flex-shrink: 0;
+	white-space: nowrap;
+	transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.weapon-chip:hover {
+	background: rgba(74, 158, 255, 0.1);
+	color: #dcecff;
+}
+
+.weapon-chip--active {
+	background: rgba(74, 158, 255, 0.22);
+	border-color: rgba(74, 158, 255, 0.55);
 	color: #cfe8ff;
 }
 
-/* 两列容器：水平排列子列 */
-.weapon-info__cols {
-	display: flex;
-	flex-direction: row;
-	gap: 6px;
-	min-height: 0;
+/* ====== 列2：参数与射界 ====== */
+.weapon-info__name {
+	font-size: 12px;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: #cfe8ff;
+}
+
+.weapon-info__stats {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	column-gap: 10px;
 }
 
 .weapon-stat-row {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
+	gap: 6px;
 	padding: 2px 0;
 	border-bottom: 1px solid rgba(74, 158, 255, 0.08);
+	min-width: 0;
 }
 
-.weapon-stat-row:last-child {
-	border-bottom: none;
+.weapon-stat-row .rt-Text:last-child {
+	font-variant-numeric: tabular-nums;
+	color: #dcecff;
+	white-space: nowrap;
 }
 
-/* 武器标签展示区 */
-.weapon-info__tags {
+.weapon-info__section {
 	display: flex;
-	align-items: center;
-	padding: 4px 6px;
-	margin-top: 4px;
-	min-height: 24px;
-	border-radius: 3px;
-	background: rgba(10, 25, 50, 0.3);
-	border: 1px solid rgba(74, 158, 255, 0.1);
+	flex-direction: column;
+	gap: 2px;
+	padding-top: 4px;
 }
 
-/* ====== 列3：目标列表 ====== */
+.weapon-info__section-label {
+	font-size: 10px;
+	letter-spacing: 0.5px;
+}
+
+.weapon-info__summary {
+	align-items: center;
+	padding: 4px 0 2px;
+}
+
+.weapon-info__tags {
+	padding-top: 2px;
+}
+
+/* 象限示意图 */
+.quadrant-diagram {
+	min-height: 0;
+}
+
+.quadrant-seg {
+	fill: rgba(74, 158, 255, 0.06);
+	stroke: rgba(74, 158, 255, 0.22);
+	stroke-width: 0.75;
+}
+
+.quadrant-seg--hit {
+	fill: rgba(46, 204, 113, 0.32);
+	stroke: rgba(46, 204, 113, 0.75);
+}
+
+.quadrant-label {
+	font-size: 8px;
+	fill: #6b8aaa;
+	pointer-events: none;
+}
+
+.quadrant-label--hit {
+	fill: #b7f5d4;
+}
+
+.quadrant-arc {
+	fill: rgba(74, 158, 255, 0.14);
+	stroke: rgba(74, 158, 255, 0.6);
+	stroke-width: 0.75;
+	pointer-events: none;
+}
+
+.quadrant-bow {
+	fill: #4a9eff;
+	opacity: 0.7;
+}
+
+.quadrant-center {
+	fill: #cfe8ff;
+}
+
+.quadrant-legend {
+	flex-shrink: 0;
+}
+
+.quadrant-legend__swatch {
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+	flex-shrink: 0;
+}
+
+.quadrant-legend__swatch--hit {
+	background: rgba(46, 204, 113, 0.45);
+	border: 1px solid rgba(46, 204, 113, 0.8);
+}
+
+.quadrant-legend__swatch--arc {
+	background: rgba(74, 158, 255, 0.2);
+	border: 1px solid rgba(74, 158, 255, 0.6);
+}
+
+/* ====== 列3：目标与发数 ====== */
 .target-list__loading {
 	flex: 1;
 	display: flex;
@@ -214,120 +389,225 @@
 .target-list__empty {
 	flex: 1;
 	display: flex;
+	flex-direction: column;
 	align-items: center;
 	justify-content: center;
+	gap: 4px;
 	color: #6b7c90;
 	font-size: 11px;
+	padding: 8px 0;
 }
 
-.target-item {
+.target-row {
 	display: flex;
-	align-items: center;
-	gap: 4px;
-	padding: 3px 6px;
-	background: rgba(26, 74, 122, 0.12);
+	flex-direction: column;
+	gap: 1px;
+	padding: 2px 2px 2px 0;
 	border: 1px solid rgba(74, 158, 255, 0.15);
 	border-radius: 3px;
-	cursor: pointer;
+	background: rgba(26, 74, 122, 0.12);
 	transition: background 0.15s, border-color 0.15s;
 }
 
-.target-item:hover:not(.target-item--blocked) {
-	background: rgba(26, 74, 122, 0.3);
-	border-color: rgba(74, 158, 255, 0.35);
+.target-row:hover {
+	border-color: rgba(74, 158, 255, 0.32);
 }
 
-.target-item--blocked {
-	opacity: 0.4;
+.target-row--selected {
+	background: rgba(46, 204, 113, 0.1);
+	border-color: rgba(46, 204, 113, 0.6);
+}
+
+.target-row--blocked {
+	opacity: 0.55;
+}
+
+.target-row__main {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	padding: 2px 4px;
+	background: transparent;
+	border: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	border-radius: 2px;
+}
+
+.target-row__main:disabled {
 	cursor: not-allowed;
 }
 
-.target-item--selected {
-	background: rgba(46, 204, 113, 0.15);
-	border-color: #2ecc71;
-}
-
-.target-item--friendly {
-	border-color: rgba(241, 196, 15, 0.4);
-	background: rgba(241, 196, 15, 0.08);
-}
-
-.target-item__check {
-	width: 12px;
-	height: 12px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.target-item__check-placeholder {
+.target-row__check {
 	width: 10px;
 	height: 10px;
-	border: 1px solid rgba(74, 158, 255, 0.3);
+	flex-shrink: 0;
+	border: 1px solid rgba(74, 158, 255, 0.4);
 	border-radius: 2px;
-	background: transparent;
-	transition: all 0.15s ease;
+	transition: background 0.15s, border-color 0.15s;
 }
 
-.target-item__check--selected {
-	border-color: #2ecc71;
-}
-
-.target-item__check-fill {
-	width: 10px;
-	height: 10px;
-	border-radius: 2px;
+.target-row__check--on {
 	background: #2ecc71;
+	border-color: #2ecc71;
 	box-shadow: 0 0 4px rgba(46, 204, 113, 0.5);
 }
 
-.target-item__name {
+.target-row__name {
 	flex: 1;
+	min-width: 0;
 	font-size: 11px;
-	color: #cfe8ff;
+	color: #dcecff;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	display: flex;
-	align-items: center;
-	gap: 4px;
 }
 
-.target-item__dist {
+.target-row__dist {
+	flex-shrink: 0;
 	font-size: 10px;
-	color: #6b7c90;
-	padding: 1px 4px;
-	background: rgba(0, 0, 0, 0.2);
+	color: #8fa8c4;
+	font-variant-numeric: tabular-nums;
+	min-width: 26px;
+	text-align: right;
+}
+
+.target-row__quadrant {
+	flex-shrink: 0;
+	font-size: 10px;
+	color: #57d7a0;
+	padding: 0 4px;
+	background: rgba(46, 204, 113, 0.12);
 	border-radius: 2px;
+	min-width: 26px;
+	text-align: center;
 }
 
-/* ====== 列4：开火按钮 ====== */
-.fire-btn {
-	width: 100%;
-	height: 100%;
-	min-height: 50px;
-	flex-direction: column !important;
-	background: rgba(231, 76, 60, 0.12) !important;
-	border: 2px solid rgba(231, 76, 60, 0.35) !important;
-	border-radius: 4px;
+.target-row__quadrant--empty {
+	color: #4a5d75;
+	background: transparent;
 }
 
-.fire-btn:hover:not(:disabled) {
-	background: rgba(231, 76, 60, 0.25) !important;
-	border-color: #e74c3c !important;
-	box-shadow: 0 0 12px rgba(231, 76, 60, 0.25);
+.target-row__alloc {
+	padding: 0 2px 0 16px;
 }
 
-.fire-btn:disabled {
-	opacity: 0.4;
+.target-row__shots {
+	min-width: 16px;
+	text-align: center;
+	font-weight: bold;
+	color: #dcecff;
+	font-variant-numeric: tabular-nums;
+}
+
+.target-row__max {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	color: #8fa8c4;
+	background: transparent;
+	border: none;
+	border-radius: 2px;
+	cursor: pointer;
+}
+
+.target-row__max:hover:not(:disabled) {
+	background: rgba(74, 158, 255, 0.18);
+	color: #dcecff;
+}
+
+.target-row__max:disabled {
+	opacity: 0.3;
 	cursor: not-allowed;
-	background: rgba(100, 100, 100, 0.08) !important;
-	border-color: rgba(100, 100, 100, 0.25) !important;
 }
 
-.fire-btn--locked {
-	background: rgba(100, 100, 100, 0.12) !important;
-	border-color: rgba(100, 100, 100, 0.35) !important;
+.target-row__block {
+	font-size: 10px;
+	line-height: 13px;
+	color: #6b7c90;
+	padding-left: 19px;
+}
+
+/* ====== 列4：指令 ====== */
+.fire-col {
+	gap: 6px;
+}
+
+.fire-col__meter {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	padding-bottom: 4px;
+	border-bottom: 1px solid rgba(74, 158, 255, 0.12);
+}
+
+.fire-col__shots {
+	color: #dcecff;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+}
+
+.fire-col__shots--full {
+	color: #ff8a70;
+}
+
+.fire-col__bar {
+	height: 3px;
+	background: rgba(74, 158, 255, 0.15);
+	border-radius: 2px;
+	overflow: hidden;
+}
+
+.fire-col__bar-fill {
+	height: 100%;
+	background: linear-gradient(90deg, #4a9eff, #2ecc71);
+	transition: width 0.15s ease;
+}
+
+.fire-col__actions {
+	margin-top: auto;
+}
+
+.fire-col-btn {
+	width: 100%;
+}
+
+.fire-col-btn--secondary {
+	opacity: 0.9;
+}
+
+.fire-col__clear {
+	align-self: stretch;
+	justify-content: center;
+}
+
+.fire-col__reason {
+	padding: 4px 5px;
+	border-radius: 3px;
+	background: rgba(231, 76, 60, 0.08);
+	border: 1px solid rgba(231, 76, 60, 0.2);
+	color: #e6a23c;
+	line-height: 1.35;
+}
+
+.fire-col__reason svg {
+	flex-shrink: 0;
+	margin-top: 2px;
+}
+
+.fire-col__readonly {
+	flex-direction: column;
+	gap: 2px;
+	padding: 6px;
+	border: 1px dashed rgba(74, 158, 255, 0.25);
+	border-radius: 3px;
+	color: #cfe8ff;
 }
 
 /* 旋转动画 */

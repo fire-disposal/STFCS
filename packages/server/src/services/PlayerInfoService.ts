@@ -3,21 +3,15 @@ import path from "path";
 import type { PlayerInfo, InventoryToken, WeaponJSON, RoomArchive } from "@vt/data";
 import { validatePlayerInfo, InventoryTokenSchema, WeaponJSONSchema } from "@vt/data";
 
-const PLAYERS_DIR = path.resolve(process.cwd(), "storage", "players");
+
 
 interface PlayerFile {
 	info: PlayerInfo;
 	ships: InventoryToken[];
 	weapons: WeaponJSON[];
 	roomSaves: RoomArchive[];
-}
-
-async function ensureDir(): Promise<void> {
-	await fs.mkdir(PLAYERS_DIR, { recursive: true });
-}
-
-function getFilePath(username: string, playerId: string): string {
-	return path.join(PLAYERS_DIR, `${username}${playerId}.json`);
+	/** 可选口令。无该字段的账号只凭代号登录。 */
+	auth?: { passwordHash: string };
 }
 
 function findFilePathByPlayerId(files: string[], playerId: string): string | null {
@@ -29,13 +23,27 @@ function findFilePathByUsername(files: string[], username: string): string | nul
 }
 
 export class PlayerInfoService {
+	private readonly dir: string;
+
+	constructor(playersDir = path.resolve(process.cwd(), "storage", "players")) {
+		this.dir = playersDir;
+	}
+
+	private async ensureDir(): Promise<void> {
+		await fs.mkdir(this.dir, { recursive: true });
+	}
+
+	private filePath(username: string, playerId: string): string {
+		return path.join(this.dir, `${username}${playerId}.json`);
+	}
+
 	/**
 	 * 获取所有已存在的 playerId 集合
 	 * 用于新用户注册时避免短数字 ID 冲突
 	 */
 	async getAllPlayerIds(): Promise<Set<string>> {
-		await ensureDir();
-		const files = await fs.readdir(PLAYERS_DIR);
+		await this.ensureDir();
+		const files = await fs.readdir(this.dir);
 		const ids = new Set<string>();
 		for (const file of files) {
 			if (!file.endsWith(".json")) continue;
@@ -60,35 +68,35 @@ export class PlayerInfoService {
 	}
 
 	async savePlayerFile(filePath: string, data: PlayerFile): Promise<void> {
-		await ensureDir();
+		await this.ensureDir();
 		await fs.writeFile(filePath, JSON.stringify(data, null, 2));
 	}
 
 	async findByPlayerId(playerId: string): Promise<{ file: PlayerFile; path: string } | null> {
-		await ensureDir();
-		const files = await fs.readdir(PLAYERS_DIR);
+		await this.ensureDir();
+		const files = await fs.readdir(this.dir);
 		const fileName = findFilePathByPlayerId(files, playerId);
 		if (!fileName) return null;
-		const filePath = path.join(PLAYERS_DIR, fileName);
+		const filePath = path.join(this.dir, fileName);
 		const file = await this.loadPlayerFile(filePath);
 		if (!file) return null;
 		return { file, path: filePath };
 	}
 
 	async findByUsername(username: string): Promise<{ file: PlayerFile; path: string } | null> {
-		await ensureDir();
-		const files = await fs.readdir(PLAYERS_DIR);
+		await this.ensureDir();
+		const files = await fs.readdir(this.dir);
 		const fileName = findFilePathByUsername(files, username);
 		if (!fileName) return null;
-		const filePath = path.join(PLAYERS_DIR, fileName);
+		const filePath = path.join(this.dir, fileName);
 		const file = await this.loadPlayerFile(filePath);
 		if (!file) return null;
 		return { file, path: filePath };
 	}
 
 	async create(username: string, playerId: string): Promise<PlayerFile> {
-		await ensureDir();
-		const filePath = getFilePath(username, playerId);
+		await this.ensureDir();
+		const filePath = this.filePath(username, playerId);
 		const now = Date.now();
 		const file: PlayerFile = {
 			info: {
@@ -206,6 +214,19 @@ export class PlayerInfoService {
 		const idx = result.file.roomSaves.findIndex((s) => s.$id === saveId);
 		if (idx === -1) return false;
 		result.file.roomSaves.splice(idx, 1);
+		await this.savePlayerFile(result.path, result.file);
+		return true;
+	}
+
+	/** 写入或清除口令哈希；null 表示移除密码 */
+	async setPassword(playerId: string, passwordHash: string | null): Promise<boolean> {
+		const result = await this.findByPlayerId(playerId);
+		if (!result) return false;
+		if (passwordHash) {
+			result.file.auth = { passwordHash };
+		} else {
+			delete result.file.auth;
+		}
 		await this.savePlayerFile(result.path, result.file);
 		return true;
 	}

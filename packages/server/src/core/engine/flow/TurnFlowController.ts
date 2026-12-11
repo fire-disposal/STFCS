@@ -56,6 +56,14 @@ function cleanOrder(state: GameRoomState): string[] {
 	});
 }
 
+/** 保留正在行动的派系，而不是它在旧序列里的下标。 */
+export function replaceInitiativeOrder(state: GameRoomState, order: string[]): void {
+	state.initiativeOrder = order;
+	const current = state.activeFaction ? order.indexOf(state.activeFaction) : -1;
+	state.initiativeIndex = state.phase === GamePhase.FACTION_ACTION && order.length ? Math.max(0, current) : undefined;
+	state.activeFaction = state.initiativeIndex === undefined ? undefined : order[state.initiativeIndex];
+}
+
 /**
  * 计算回合推进结果（纯函数）
  *
@@ -73,8 +81,7 @@ export function calculateTurnAdvance(state: GameRoomState): PhaseChangeResult {
 			return { newPhase: currentPhase, newFaction: undefined, turnIncremented: false, newTurnCount: currentTurn, settlementNeeded: false, valid: false, error: "未配置 initiativeOrder" };
 		}
 
-		const rawIdx = state.initiativeIndex ?? order.indexOf(state.activeFaction ?? "");
-		const currentIdx = Math.max(0, Math.min(rawIdx, order.length - 1));
+		const currentIdx = Math.max(0, order.indexOf(state.activeFaction ?? ""));
 		const nextIdx = currentIdx + 1;
 
 		if (nextIdx >= order.length) {
@@ -273,10 +280,11 @@ export function executeTurnAdvance(state: GameRoomState): TurnAdvanceResult {
 /**
  * 验证回合推进是否允许
  */
-export function validateTurnAdvance(_state: GameRoomState, isHost: boolean): { valid: boolean; error?: string } {
+export function validateTurnAdvance(state: GameRoomState, isHost: boolean): { valid: boolean; error?: string } {
 	if (!isHost) {
 		return { valid: false, error: "只有房主可以推进回合" };
 	}
 
+	if (!cleanOrder(state).length) return { valid: false, error: "请先配置先攻顺序" };
 	return { valid: true };
 }

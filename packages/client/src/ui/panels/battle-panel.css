@@ -12,14 +12,13 @@
 /* ====== 底部栏容器 ====== */
 
 .battle-bar {
-	position: fixed;
-	left: 0;
-	bottom: 0;
-	width: 50vw;
-	min-width: 600px;
-	max-width: 50vw;
+	/* GamePage 内为文档流块：横向占满整行，只占自身高度 */
+	position: relative;
+	width: 100%;
+	min-width: 0;
 	height: 28vh;
 	min-height: 240px;
+	flex-shrink: 0;
 	background: linear-gradient(180deg, rgba(8, 22, 40, 0.98) 0%, rgba(4, 12, 24, 0.99) 100%);
 	border-top: 1px solid rgba(74, 158, 255, 0.3);
 	box-shadow: 0 -4px 30px rgba(0, 20, 60, 0.5);
@@ -31,9 +30,6 @@
 
 @media (max-width: 1024px) {
 	.battle-bar {
-		width: 100vw;
-		min-width: 0;
-		max-width: 100vw;
 		height: 34vh;
 		min-height: 200px;
 	}
@@ -42,6 +38,36 @@
 .battle-bar--collapsed {
 	height: 40px;
 	min-height: unset;
+}
+
+.battle-bar--collapsed .battle-bar__content {
+	display: none;
+}
+
+.battle-bar--collapsed .battle-bar__header {
+	border-bottom: none;
+}
+
+/* ====== 折叠摘要（当前 Tab / 未读 / 提示） ====== */
+
+.battle-bar__collapsed-label {
+	color: #4a9eff;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.battle-bar__collapsed-hint {
+	color: #ffb84d;
+	white-space: nowrap;
+	cursor: default;
+}
+
+.battle-bar__collapsed-reason {
+	color: #6b8aaa;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
 }
 
 /* ====== 头部栏（tabs + 折叠按钮） ====== */
@@ -80,6 +106,30 @@
 
 .battle-bar__tabs::-webkit-scrollbar {
 	display: none;
+}
+
+.battle-bar__tabs > * {
+	flex-shrink: 0;
+}
+
+/* 窄屏：Tab 行可横向滚动，Tab 收窄以免溢出 */
+@media (max-width: 1280px) {
+	.battle-bar__tabs [role="tab"] {
+		padding: 0 10px;
+		gap: 4px;
+	}
+
+	.battle-bar__collapsed-reason {
+		display: none;
+	}
+}
+
+@media (max-width: 1100px) {
+	.battle-bar__collapsed-label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		max-width: 40vw;
+	}
 }
 
 .battle-bar__tabs [role="tab"] {
@@ -135,6 +185,15 @@
 	color: #4a9eff;
 }
 
+.battle-bar__tab-hint {
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: #ffb84d;
+	box-shadow: 0 0 6px rgba(255, 184, 77, 0.6);
+	flex-shrink: 0;
+}
+
 /* ====== 内容区域 ====== */
 
 .battle-bar__content {
@@ -144,6 +203,18 @@
 	overflow-y: hidden;
 	min-width: 0;
 	position: relative;
+}
+
+.battle-bar__pane {
+	display: flex;
+	height: 100%;
+	min-width: 0;
+	position: relative;
+	z-index: 1;
+}
+
+.battle-bar__pane[hidden] {
+	display: none !important;
 }
 
 .battle-bar__content::before {

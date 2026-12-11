@@ -1,0 +1,343 @@
+/**
+ * 舰船信息：身份 | 船体 | 辐能 | 护甲 | 坐标
+ * 列结构复用 battle-panel-row.css 的 .battle-col，这里只加本面板专用部件。
+ */
+
+/* ====== 身份列 ====== */
+.si-id {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	width: 100%;
+	min-width: 0;
+}
+
+.si-id__name {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.si-id__dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+
+.si-id__name strong {
+	font-size: 13px;
+	color: #e6f2ff;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.si-id__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	font-size: 11px;
+	color: #6b8aaa;
+}
+
+.si-id__meta b {
+	font-weight: 500;
+	color: #8ba4c7;
+}
+
+.si-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 1px 6px;
+	border-radius: 2px;
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.5px;
+	border: 1px solid transparent;
+}
+
+.si-badge--destroyed {
+	background: rgba(231, 76, 60, 0.18);
+	border-color: #e74c3c;
+	color: #ff8a8a;
+}
+
+.si-badge--overload {
+	background: rgba(231, 76, 60, 0.12);
+	border-color: rgba(231, 76, 60, 0.6);
+	color: #ff8a8a;
+	animation: si-blink 1.6s ease-in-out infinite;
+}
+
+.si-badge--shield {
+	background: rgba(74, 158, 255, 0.14);
+	border-color: rgba(74, 158, 255, 0.55);
+	color: #7db8ff;
+}
+
+.si-badge--vent {
+	background: rgba(155, 89, 182, 0.14);
+	border-color: rgba(155, 89, 182, 0.55);
+	color: #c39bdb;
+}
+
+@keyframes si-blink {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.si-badge--overload { animation: none; }
+}
+
+/* ====== 数值块 ====== */
+.si-block {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	width: 100%;
+	min-width: 0;
+}
+
+.si-block__head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 6px;
+}
+
+.si-block__value {
+	font-size: 15px;
+	font-weight: 700;
+	color: #e6f2ff;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.1;
+}
+
+.si-block__value small {
+	font-size: 11px;
+	font-weight: 500;
+	color: #6b8aaa;
+}
+
+.si-block__value--danger {
+	color: #ff6b6b;
+}
+
+.si-block__value--warn {
+	color: #f1c40f;
+}
+
+.si-block__sub {
+	font-size: 10px;
+	color: #6b8aaa;
+	font-variant-numeric: tabular-nums;
+}
+
+/* 船体条 */
+.si-bar {
+	position: relative;
+	height: 10px;
+	border-radius: 2px;
+	background: rgba(43, 66, 97, 0.5);
+	overflow: hidden;
+}
+
+.si-bar__fill {
+	position: absolute;
+	inset: 0 auto 0 0;
+	transition: width 0.3s ease;
+}
+
+.si-bar__fill--hull {
+	background: #2ecc71;
+}
+
+.si-bar__fill--hull-low {
+	background: #e74c3c;
+}
+
+.si-bar__fill--hull-mid {
+	background: #f1c40f;
+}
+
+.si-bar__fill--soft {
+	background: #6ab4ff;
+}
+
+.si-bar__fill--hard {
+	background: #ff6f8f;
+}
+
+.si-bar__overload {
+	position: absolute;
+	inset: 0;
+	background: rgba(231, 76, 60, 0.28);
+	animation: si-blink 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.si-bar__overload { animation: none; }
+}
+
+.si-legend {
+	display: flex;
+	gap: 8px;
+	font-size: 10px;
+	color: #6b8aaa;
+}
+
+.si-legend i {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	border-radius: 1px;
+	margin-right: 3px;
+	vertical-align: middle;
+}
+
+/* ====== 护甲六宫格 ====== */
+.si-armor {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+}
+
+.si-armor__hex {
+	position: relative;
+	width: 96px;
+	height: 52px;
+}
+
+.si-armor__cell {
+	position: absolute;
+	width: 30px;
+	height: 24px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 11px;
+	font-weight: 700;
+	color: #e6f2ff;
+	border-radius: 2px;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	font-variant-numeric: tabular-nums;
+	transition: opacity 0.15s, transform 0.15s;
+}
+
+.si-armor__cell--empty {
+	color: #8b0000;
+	background: rgba(139, 0, 0, 0.25) !important;
+}
+
+.si-armor__cell--low {
+	box-shadow: 0 0 0 1px rgba(231, 76, 60, 0.6) inset;
+}
+
+.si-armor__cell:hover {
+	transform: scale(1.08);
+	z-index: 1;
+}
+
+.si-armor__center {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	font-size: 9px;
+	color: #4a6a8a;
+	text-align: center;
+	line-height: 1.1;
+	pointer-events: none;
+}
+
+.si-armor__legend {
+	display: flex;
+	gap: 6px;
+	font-size: 10px;
+	color: #6b8aaa;
+}
+
+.si-armor__legend i {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin-right: 2px;
+	vertical-align: middle;
+}
+
+.si-details {
+	border-top: 1px solid rgba(74, 158, 255, 0.12);
+	padding-top: 2px;
+	width: 100%;
+}
+
+.si-details summary {
+	cursor: pointer;
+	font-size: 10px;
+	color: #4a6a8a;
+	outline: none;
+	user-select: none;
+}
+
+.si-details summary:focus-visible {
+	color: #7db8ff;
+	text-decoration: underline;
+}
+
+.si-details summary:hover {
+	color: #8ba4c7;
+}
+
+.si-details__list {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 1px 8px;
+	font-size: 10px;
+	color: #8ba4c7;
+	margin-top: 3px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ====== 坐标 ====== */
+.si-coord {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: #cfe8ff;
+	width: 100%;
+}
+
+.si-coord__row {
+	display: flex;
+	justify-content: space-between;
+	gap: 6px;
+}
+
+.si-coord__row span:first-child {
+	color: #6b8aaa;
+}
+
+.si-coord__actions {
+	display: flex;
+	gap: 2px;
+	margin-top: 2px;
+}
+
+.si-hint {
+	font-size: 11px;
+	color: #6b8aaa;
+	line-height: 1.3;
+}
+
+.si-status-bar {
+	display: flex;
+	gap: 4px;
+	flex-wrap: wrap;
+}

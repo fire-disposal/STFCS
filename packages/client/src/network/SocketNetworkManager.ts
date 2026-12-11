@@ -36,6 +36,8 @@ export interface AuthResult {
 	playerId?: string;
 	playerName?: string;
 	profile?: { nickname: string; avatar: string | null; avatarAssetId?: string };
+	created?: boolean;
+	hasPassword?: boolean;
 	error?: string;
 }
 
@@ -119,11 +121,14 @@ export class SocketNetworkManager {
 		});
 	}
 
-	async authenticate(playerName: string): Promise<AuthResult> {
+	async authenticate(input: { playerName: string; password?: string }): Promise<AuthResult> {
 		if (!this.socket?.connected) return { success: false, error: "Not connected" };
 
 		try {
-			const data = await this.request("auth:login", { playerName });
+			const data = await this.request(
+				"auth:login",
+				input.password ? { playerName: input.playerName, password: input.password } : { playerName: input.playerName },
+			);
 			this.playerId = data.playerId;
 			this.playerName = data.playerName;
 			logger.info("Authenticated", { playerId: data.playerId });
@@ -132,6 +137,18 @@ export class SocketNetworkManager {
 			return { success: true, ...data, profile: profile.profile };
 		} catch (error) {
 			return { success: false, error: error instanceof Error ? error.message : "Auth failed" };
+		}
+	}
+
+	async setPassword(currentPassword: string, newPassword: string): Promise<{ success: boolean; hasPassword?: boolean; error?: string }> {
+		try {
+			const payload = currentPassword
+				? { currentPassword, newPassword }
+				: { newPassword };
+			const data = await this.request("auth:password", payload);
+			return { success: true, hasPassword: data.hasPassword };
+		} catch (error) {
+			return { success: false, error: error instanceof Error ? error.message : "保存失败" };
 		}
 	}
 

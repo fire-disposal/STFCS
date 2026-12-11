@@ -11,6 +11,7 @@ import type { RpcContext } from "../RpcServer.js";
 import { assetService, factionService } from "./services.js";
 import { presetFactions } from "@vt/data";
 import { createLogger } from "../../../infra/simple-logger.js";
+import { replaceInitiativeOrder } from "../../../core/engine/flow/TurnFlowController.js";
 
 const logger = createLogger("faction-handler");
 
@@ -120,6 +121,7 @@ export const editFactionHandlers = {
 
     reorder: async (payload: unknown, ctx: RpcContext) => {
         ctx.requireHost();
+        if (ctx.state.getState().battleResult) throw err("推演已结束", ErrorCodes.INVALID_PHASE);
         const p = payload as WsPayload<"edit:faction:reorder">;
         const factions = ctx.state.getState().factions;
         if (!factions) throw err("无可用派系", ErrorCodes.FACTION_NOT_FOUND);
@@ -134,11 +136,6 @@ export const editFactionHandlers = {
         });
         if (cleaned.length === 0) throw err("先攻序列不能为空", ErrorCodes.KEY_REQUIRED);
 
-        ctx.state.mutateAndBroadcast((draft: any) => {
-            draft.initiativeOrder = cleaned;
-            if (draft.initiativeIndex != null && draft.initiativeIndex >= cleaned.length) {
-                draft.initiativeIndex = 0;
-            }
-        });
+        ctx.state.mutateAndBroadcast((draft) => replaceInitiativeOrder(draft, cleaned));
     },
 };

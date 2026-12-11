@@ -33,6 +33,7 @@ export function useGameAction() {
 		tokenId: string,
 		extra: Record<string, unknown> = {},
 	): Promise<boolean> => {
+		// game:action 响应是 Void；失败会被 send 捕获并弹出后端给出的错误（如派系/开火机会校验）
 		const result = await send("game:action", { action, tokenId, ...extra } as any);
 		return result !== null;
 	}, [send]);

@@ -9,6 +9,7 @@ import type { RoomInfo } from "@/network";
 import type { SocketNetworkManager } from "@/network";
 import { notify } from "@/ui/shared/Notification";
 import { Avatar } from "@/ui/shared/Avatar";
+import { AccountPassword } from "@/ui/shared/AccountPassword";
 import {
 	Badge,
 	Box,
@@ -27,9 +28,10 @@ import {
 import { DoorOpen, LogOut, RefreshCw, Upload, UserCircle, Wrench, Play, Plus, Save, Info, Flag, Link2 } from "lucide-react";
 import React, { useState, useMemo, useCallback, useRef, useEffect, Suspense } from "react";
 import AboutDialog from "@/ui/overlays/AboutDialog";
+import { WorkspaceShell } from "@/ui/workspaces/WorkspaceShell";
 
-const LoadoutCustomizerDialog = React.lazy(() => import("@/ui/overlays/LoadoutCustomizerDialog"));
-const FactionCustomizerDialog = React.lazy(() => import("@/ui/overlays/FactionCustomizerDialog"));
+const LoadoutWorkspace = React.lazy(() => import("@/ui/workspaces/LoadoutWorkspace"));
+const FactionWorkspace = React.lazy(() => import("@/ui/workspaces/FactionWorkspace"));
 
 interface LobbyPageProps {
 	networkManager: SocketNetworkManager;
@@ -72,8 +74,8 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 	onLogout,
 	onUpdateProfile,
 }) => {
-	const [showCustomizer, setShowCustomizer] = useState(false);
-	const [showFactions, setShowFactions] = useState(false);
+	const [workspace, setWorkspace] = useState<"loadout" | "factions" | null>(null);
+	const [loadoutDirty, setLoadoutDirty] = useState(false);
 	const [showProfile, setShowProfile] = useState(false);
 	const [showAbout, setShowAbout] = useState(false);
 	const [showCreateRoom, setShowCreateRoom] = useState(false);
@@ -177,6 +179,32 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 		reader.readAsDataURL(file);
 	};
 
+	if (workspace) {
+		const leaveWorkspace = () => {
+			if (workspace === "loadout" && loadoutDirty && !window.confirm("有未保存的修改，确定返回大厅？")) return;
+			setWorkspace(null);
+			setLoadoutDirty(false);
+		};
+		return (
+			<div className="radix-lobby-shell">
+				<div className="radix-grid-bg" />
+				<WorkspaceShell
+					title={workspace === "loadout" ? "舰船 / 武器工坊" : "派系工坊"}
+					subtitle={workspace === "loadout" ? "选存档，调参数，保存后写回账号" : "浏览全局派系，创建自己的旗帜与主题色"}
+					onBack={leaveWorkspace}
+				>
+					<Suspense fallback={<Flex align="center" justify="center" style={{ flex: 1 }}><Text color="gray">正在载入工作区...</Text></Flex>}>
+						{workspace === "loadout" ? (
+							<LoadoutWorkspace networkManager={networkManager} onDirtyChange={setLoadoutDirty} />
+						) : (
+							<FactionWorkspace networkManager={networkManager} playerId={playerId} />
+						)}
+					</Suspense>
+				</WorkspaceShell>
+			</div>
+		);
+	}
+
 	return (
 		<div className="radix-lobby-shell">
 			<div className="radix-grid-bg" />
@@ -194,10 +222,10 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 							<Button variant="soft" onClick={() => setShowAbout(true)} data-magnetic>
 								<Info size={16} /> 关于
 							</Button>
-							<Button variant="soft" onClick={() => setShowCustomizer(true)} data-magnetic>
+							<Button variant="soft" onClick={() => setWorkspace("loadout")} data-magnetic>
 								<Wrench size={16} /> 舰船/武器工坊
 							</Button>
-							<Button variant="soft" onClick={() => setShowFactions(true)} data-magnetic>
+							<Button variant="soft" onClick={() => setWorkspace("factions")} data-magnetic>
 								<Flag size={16} /> 派系工坊
 							</Button>
 							<Button variant="soft" onClick={() => setShowProfile(true)} data-magnetic>
@@ -408,6 +436,8 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 							/>
 						</Box>
 					</Flex>
+					<Separator size="4" my="3" />
+					<AccountPassword networkManager={networkManager} />
 					<Flex justify="end" gap="2" mt="4">
 						<Button variant="soft" color="gray" onClick={() => setShowProfile(false)}>取消</Button>
 						<Button
@@ -424,27 +454,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 					</Flex>
 				</Dialog.Content>
 			</Dialog.Root>
-
-			{showCustomizer && (
-				<Suspense fallback={null}>
-					<LoadoutCustomizerDialog
-						open={showCustomizer}
-						onOpenChange={setShowCustomizer}
-						networkManager={networkManager}
-					/>
-				</Suspense>
-			)}
-
-			{showFactions && (
-				<Suspense fallback={null}>
-					<FactionCustomizerDialog
-						open={showFactions}
-						onOpenChange={setShowFactions}
-						networkManager={networkManager}
-						playerId={playerId}
-					/>
-				</Suspense>
-			)}
 
 			<AboutDialog
 				open={showAbout}

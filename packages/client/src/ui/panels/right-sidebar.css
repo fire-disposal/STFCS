@@ -1,5 +1,10 @@
 /**
  * right-sidebar.css - 右侧栏布局样式
+ *
+ * 断点：
+ * - ≥1280px：宽 22vw（208~280px），上下区块按 --right-sidebar-upper-ratio 分高
+ * - <1280px：宽 200px 紧凑
+ * - <1100px：默认折叠为 40px 图标栏；手动展开时以 200px 浮层覆盖画布，不挤压视口
  */
 
 .right-sidebar {
@@ -8,26 +13,180 @@
 	width: clamp(208px, 22vw, 280px);
 	height: 100%;
 	flex-shrink: 0;
-	gap: 4px;
 	padding: 4px;
+	gap: 0;
 	background: transparent;
+	--right-sidebar-upper-ratio: 0.5;
+}
+
+.right-sidebar .collapsible-panel--vertical:not(.collapsible-panel--collapsed) {
+	width: 100%;
+	min-width: 0;
+	border-radius: 4px;
+}
+
+.right-sidebar__upper,
+.right-sidebar__lower {
+	min-height: 0;
+	display: flex;
 }
 
 .right-sidebar__upper {
-	flex: 1;
-	min-height: 0;
-	display: flex;
-}
-
-.right-sidebar__spacer {
-	height: 8px;
-	flex-shrink: 0;
+	flex: var(--right-sidebar-upper-ratio) 1 0;
 }
 
 .right-sidebar__lower {
-	flex: 1;
-	min-height: 0;
+	flex: calc(1 - var(--right-sidebar-upper-ratio)) 1 0;
+}
+
+/* ====== 上下拖动分隔条 ====== */
+
+.right-sidebar__split {
+	flex-shrink: 0;
+	height: 8px;
+	margin: 2px 0;
+	position: relative;
+	cursor: row-resize;
+	touch-action: none;
+	border-radius: 2px;
+}
+
+.right-sidebar__split::before {
+	content: "";
+	position: absolute;
+	left: 25%;
+	right: 25%;
+	top: 50%;
+	height: 2px;
+	margin-top: -1px;
+	border-radius: 1px;
+	background: rgba(74, 158, 255, 0.25);
+	transition: background 0.15s, left 0.15s, right 0.15s;
+}
+
+.right-sidebar__split:hover::before,
+.right-sidebar__split:active::before {
+	left: 10%;
+	right: 10%;
+	background: rgba(74, 158, 255, 0.6);
+	box-shadow: 0 0 6px rgba(74, 158, 255, 0.4);
+}
+
+.right-sidebar--dragging {
+	user-select: none;
+}
+
+.right-sidebar--dragging .right-sidebar__split::before {
+	background: #4a9eff;
+}
+
+/* ====== 折叠按钮（头部附加） ====== */
+
+.right-sidebar__rail-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: #8ba4c7;
+	cursor: pointer;
+	transition: color 0.15s, background 0.15s;
+}
+
+.right-sidebar__rail-btn:hover {
+	color: #4a9eff;
+	background: rgba(74, 158, 255, 0.1);
+}
+
+/* ====== 图标栏（窄屏折叠） ====== */
+
+.right-sidebar--rail {
+	width: 40px;
+	padding: 4px 2px;
+	gap: 6px;
+}
+
+.right-sidebar__rail-head {
 	display: flex;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.right-sidebar__rail-group {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+}
+
+.right-sidebar__rail-group .collapsible-panel--vertical.collapsible-panel--collapsed {
+	width: 100%;
+	flex: 1;
+}
+
+.right-sidebar__rail-group .collapsible-panel__header--vertical {
+	height: auto;
+	flex: 1;
+	flex-direction: column;
+	padding: 4px 0;
+	gap: 2px;
+	background: transparent;
+	border-bottom: none;
+}
+
+.right-sidebar__rail-group .collapsible-panel__tabs--vertical {
+	flex-direction: column;
+	overflow-y: auto;
+	width: 100%;
+}
+
+.right-sidebar__rail-group .collapsible-panel__tab {
+	justify-content: center;
+	width: 100%;
+	padding: 0;
+	margin-top: 0;
+}
+
+.right-sidebar__rail-group .collapsible-panel__tabs--vertical .collapsible-panel__tab[data-state="active"]::after {
+	top: 4px;
+	bottom: 4px;
+}
+
+/* ====== 中窄与窄视口 ====== */
+
+@media (max-width: 1280px) {
+	.right-sidebar:not(.right-sidebar--rail) {
+		width: 200px;
+	}
+}
+
+@media (max-width: 1100px) {
+	.right-sidebar:not(.right-sidebar--rail) {
+		/* 画布优先：默认不占位，图标栏 40px */
+		width: 40px;
+		padding: 4px 2px;
+		position: relative;
+		z-index: 900;
+	}
+
+	/* 手动展开的侧栏只在组件自身加 --expanded，宽度随组件状态切换，无需全局标记 */
+	.right-sidebar--expanded:not(.right-sidebar--rail) {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		width: 200px;
+		background: rgba(8, 18, 32, 0.96);
+		box-shadow: -8px 0 24px rgba(0, 10, 30, 0.6);
+	}
+
+	.right-sidebar .collapsible-panel__header--vertical {
+		height: 32px;
+	}
 }
 
 .sidebar-panel-section {

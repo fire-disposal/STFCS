@@ -15,6 +15,7 @@ import {
   InventoryTokenSchema,
   WeaponJSONSchema,
   GameRoomStateSchema,
+  GamePhaseSchema,
   PointSchema,
   AssetListItemSchema,
   BattleLogEventSchema,
@@ -61,13 +62,31 @@ type ExtractResponse<T> = T extends WsEventDef<infer _, infer R> ? z.infer<R> : 
 // ============================================================
 
 export const AuthLoginDef = {
-  payload: z.object({ playerName: z.string().min(1).max(50) }),
+  payload: z.object({
+    playerName: z.string().min(1).max(50),
+    /** 可选：账号未设密码时填写即设置；已设密码时必须匹配 */
+    password: z.string().max(128).optional(),
+  }),
   response: z.object({
     playerId: z.string(),
     playerName: z.string(),
     isHost: z.boolean(),
     role: z.enum(["HOST", "PLAYER"]),
+    created: z.boolean().optional(),
+    hasPassword: z.boolean().optional(),
   }),
+} as const satisfies WsEventDef<any, any>
+
+/**
+ * 登录后设置/修改/移除密码。
+ * newPassword 为空字符串表示移除密码；已有密码时必须提供 currentPassword。
+ */
+export const AuthPasswordDef = {
+  payload: z.object({
+    currentPassword: z.string().max(128).optional(),
+    newPassword: z.string().max(128),
+  }),
+  response: z.object({ hasPassword: z.boolean() }),
 } as const satisfies WsEventDef<any, any>
 
 export const AuthLogoutDef = {
@@ -379,11 +398,11 @@ export type EditTokenPayload = z.infer<typeof EditTokenDef.payload>
 
 export const EditRoomDef = {
   payload: z.object({
-    action: z.enum(["set_modifier", "remove_modifier", "force_end_turn", "set_phase", "set_turn", "set_faction"]),
+    action: z.enum(["set_modifier", "remove_modifier", "force_end_turn", "finish_battle", "set_phase", "set_turn", "set_faction"]),
     key: z.string().optional(),
     value: z.number().optional(),
     faction: z.string().optional(),
-    phase: z.string().optional(),
+    phase: GamePhaseSchema.optional(),
     turn: z.number().optional(),
     playerId: z.string().optional(),
   }),
@@ -487,6 +506,7 @@ export type BattleLogPayload = z.infer<typeof BattleLogPayloadSchema>
 
 export const WsEventDefinitions = {
   "auth:login": AuthLoginDef,
+  "auth:password": AuthPasswordDef,
   "auth:logout": AuthLogoutDef,
   "profile:get": ProfileGetDef,
   "profile:update": ProfileUpdateDef,

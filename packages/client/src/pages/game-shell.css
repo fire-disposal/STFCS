@@ -1,0 +1,121 @@
+/**
+ * GamePage - 游戏外壳布局
+ *
+ * 纵向：顶栏 / 主区（画布 + 右侧栏）/ 底部战斗面板。
+ * 主区高度取剩余空间，画布与侧栏各自收缩，窄屏下侧栏不再挤压画布比例。
+ */
+
+.game-shell {
+	height: 100vh;
+	height: 100dvh;
+	display: flex;
+	flex-direction: column;
+	background: #0a0e14;
+	color: #cfe8ff;
+	overflow: hidden;
+}
+
+.game-shell__main {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	overflow: hidden;
+}
+
+.game-shell__stage {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	isolation: isolate;
+}
+
+.game-shell__side {
+	position: relative;
+	flex-shrink: 0;
+	display: flex;
+	min-height: 0;
+	height: 100%;
+}
+
+.game-shell__side .right-sidebar {
+	height: 100%;
+}
+
+/* 空战场引导：居中偏上、不接收指针事件，点击继续落到画布 */
+.game-shell__empty {
+	position: absolute;
+	top: 12%;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	max-width: min(360px, 80%);
+	padding: 14px 20px;
+	text-align: center;
+	background: rgba(8, 18, 32, 0.82);
+	border: 1px dashed rgba(74, 158, 255, 0.35);
+	border-radius: 8px;
+	color: #cfe8ff;
+	pointer-events: none;
+}
+
+/* 设置弹窗：分区 + 自身滚动 */
+.settings-dialog {
+	display: flex;
+	flex-direction: column;
+	max-height: min(86vh, 720px);
+}
+
+.settings-dialog .settings-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding-right: 4px;
+	margin-right: -4px;
+}
+
+.settings-section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.settings-section__row {
+	padding-top: 8px;
+	border-top: 1px solid rgba(74, 158, 255, 0.12);
+}
+
+.settings-section__title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	color: #8ba4c7;
+}
+
+.settings-footer {
+	flex-shrink: 0;
+	padding-top: 12px;
+	border-top: 1px solid rgba(74, 158, 255, 0.15);
+}
+
+@media (max-width: 768px) {
+	.game-shell__side {
+		position: absolute;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		width: min(280px, 62vw);
+		z-index: 30;
+	}
+}

@@ -14,6 +14,8 @@ interface TurnBarProps {
 	activeFaction: string | undefined;
 	initiativeOrder?: string[];
 	factions?: Record<string, { name: string; color: string; flagAssetId?: string }>;
+	/** 窄屏只看当前派系与回合数 */
+	compact?: boolean;
 }
 
 export const TurnBar: React.FC<TurnBarProps> = ({
@@ -22,6 +24,7 @@ export const TurnBar: React.FC<TurnBarProps> = ({
 	activeFaction,
 	initiativeOrder,
 	factions,
+	compact = false,
 }) => {
 	const playerId = useGamePlayerId();
 	const players = useGamePlayers();
@@ -32,16 +35,29 @@ export const TurnBar: React.FC<TurnBarProps> = ({
 		: -1;
 
 	const playerList = Object.entries(players);
+	// 窄屏只显示当前派系；顺位里找不到当前派系时退化为第一项
+	const visibleOrder = !compact || !initiativeOrder
+		? initiativeOrder ?? []
+		: initiativeOrder.filter((fid, i) => (currentIndex >= 0 ? i === currentIndex : i === 0));
+	const activeDef = activeFaction ? factions?.[activeFaction] : undefined;
 
 	return (
-		<div className="turn-bar">
+		<div className={`turn-bar${compact ? " turn-bar--compact" : ""}`} role="group" aria-label={`第 ${turnCount} 回合`}>
 			<div className="turn-bar__round">{turnCount}</div>
+
+			{compact && activeDef && !isSettlement && (
+				<div className="turn-bar__current" style={{ "--fc": activeDef.color } as React.CSSProperties} title={activeDef.name}>
+					<span className="turn-bar__current-dot" />
+					<span className="turn-bar__current-name">{activeDef.name}</span>
+				</div>
+			)}
 
 			{isSettlement && <div className="turn-bar__settlement">结算</div>}
 
-			{isActionPhase && initiativeOrder && initiativeOrder.length > 0 && (
+			{isActionPhase && visibleOrder.length > 0 && (
 				<div className="turn-bar__groups">
-					{initiativeOrder.map((fid, i) => {
+					{visibleOrder.map((fid) => {
+						const i = initiativeOrder?.indexOf(fid) ?? -1;
 						const def = factions?.[fid];
 						const isActive = i === currentIndex;
 						const isDone = i < currentIndex;
@@ -55,7 +71,7 @@ export const TurnBar: React.FC<TurnBarProps> = ({
 
 						return (
 							<React.Fragment key={fid}>
-								{i > 0 && <div className="turn-bar__sep" />}
+								{i > 0 && visibleOrder.length > 1 && <div className="turn-bar__sep" />}
 								<div
 									className={`turn-bar__group${isActive ? " turn-bar__group--active" : ""}${isDone ? " turn-bar__group--done" : ""}`}
 									style={{ "--fc": def?.color ?? "#4a9eff" } as React.CSSProperties}
@@ -76,7 +92,7 @@ export const TurnBar: React.FC<TurnBarProps> = ({
 											);
 										})}
 									</div>
-									{isDone && <span className="turn-bar__done-mark">✓</span>}
+									{isDone && <span className="turn-bar__done-mark" aria-label="已完成">✓</span>}
 								</div>
 							</React.Fragment>
 						);

@@ -1,21 +1,23 @@
 /**
  * CombatLogPanel - 战斗日志面板
  *
- * 功能：
- * - 分类过滤（战斗/移动/防御/结算/阶段/系统）
- * - 自动滚动到最新日志
- * - 数值彩色可视化（伤害红、辐能金、护盾绿、移动蓝）
- * - React.memo 优化
+ * - 分类过滤（战斗/移动/防御/结算/阶段/系统），空态说明当前过滤
+ * - 最新在下：滚到底部即自动跟随，离底可暂停，有新日志时提示
+ * - 关键事件（摧毁/过载/回合结算/开局）加高亮；多目标连续射击合并成一条
+ * - 同类连续动作用符号表达，不再逐条重复舰船名
  */
 
 import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import { Flex, Text, Box } from "@radix-ui/themes";
+import { ArrowDown, Pause, Play } from "lucide-react";
 import { useGameLogs, useGameTokens } from "@/state/stores/gameStore";
 import { BattleLogCategory, BATTLE_LOG_CATEGORY_MAP, BattleLogType } from "@vt/data";
 import type { BattleLogEvent } from "@vt/data";
 import "./combat-log.css";
 
-const COLLAPSE_THRESHOLD = 10;
+const RENDER_LIMIT = 300;
+/** 距底部小于该值视为跟随最新 */
+const FOLLOW_THRESHOLD = 28;
 
 const CATEGORY_META: Record<string, { label: string; color: string }> = {
 	[BattleLogCategory.COMBAT]: { label: "战斗", color: "#e74c3c" },
@@ -36,6 +38,14 @@ const FILTER_CATEGORIES = [
 	BattleLogCategory.SYSTEM,
 ] as const;
 
+/** 关键事件：视觉突出，不受过滤影响可单独高亮 */
+const KEY_EVENT_TYPES = new Set<string>([
+	BattleLogType.DESTROYED,
+	BattleLogType.OVERLOADED,
+	BattleLogType.ROUND_END,
+	BattleLogType.GAME_STARTED,
+]);
+
 const NC = {
 	DAMAGE: "#e74c3c",
 	HULL: "#e74c3c",
@@ -45,7 +55,7 @@ const NC = {
 	SHIELD: "#2ecc71",
 	MOVE: "#3498db",
 	ROTATE: "#3498db",
-	MUTED: "gray",
+	MUTED: "#6b8aaa",
 } as const;
 
 const DICE_COLORS: Record<string, string> = {
@@ -77,15 +87,52 @@ function formatPosition(pos: unknown): string {
 	return `(${x}, ${y})`;
 }
 
-interface LogRendererProps {
+// ============================================================
+// 合并：同一时刻同一武器对同一目标的连续射击 → 一条日志
+// ============================================================
+
+interface DisplayEntry {
+	key: string;
 	log: BattleLogEvent;
-	tokens: Record<string, any>;
+	/** 合并条数 */
+	count: number;
 }
+
+function mergeKey(log: BattleLogEvent): string | null {
+	if (log.type !== BattleLogType.ATTACK) return null;
+	const d = log.data as Record<string, unknown>;
+	// 摧毁/过载是独立的关键事件，不参与合并
+	if (d["destroyed"] === true || d["overloaded"] === true) return null;
+	return `${log.timestamp}|${log.type}|${String(d["attackerId"] ?? "")}|${String(d["weaponId"] ?? "")}|${String(d["targetId"] ?? "")}`;
+}
+
+function buildEntries(logs: readonly BattleLogEvent[]): DisplayEntry[] {
+	const entries: DisplayEntry[] = [];
+	for (const log of logs) {
+		const key = mergeKey(log);
+		const last = entries[entries.length - 1];
+		if (key && last && last.key === key) {
+			last.count += 1;
+			continue;
+		}
+		entries.push({ key: key ?? `${log.timestamp}-${entries.length}`, log, count: 1 });
+	}
+	return entries;
+}
+
+// ============================================================
+// 渲染
+// ============================================================
 
 /** 数值片段，根据语义着色 */
 function Num({ color, value }: { color: string; value?: number | string }) {
 	if (value == null) return null;
 	return <Text style={{ color }}>{value}</Text>;
+}
+
+interface LogRendererProps {
+	log: BattleLogEvent;
+	tokens: Record<string, any>;
 }
 
 const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => {
@@ -97,50 +144,43 @@ const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => 
 	const cat = BATTLE_LOG_CATEGORY_MAP[log.type] ?? BattleLogCategory.SYSTEM;
 	const catColor = CATEGORY_META[cat]?.color ?? "#6b8aaa";
 
+
 	switch (log.type) {
 		case BattleLogType.ATTACK: {
 			const shieldHit = b("shieldHit") && n("fluxGenerated");
-			const armorHit = n("armorDamage") != null && n("armorDamage")! > 0;
-			const hullHit = n("hullDamage") != null && n("hullDamage")! > 0;
+			const armorHit = (n("armorDamage") ?? 0) > 0;
+			const hullHit = (n("hullDamage") ?? 0) > 0;
 			const empDamage = n("empDamage") ?? 0;
 			return (
 				<span>
-					<Text style={{ color: catColor }}>
-						{s("weaponName") || s("attackerName") || getTokenName(tokens, s("attackerId"))}
-					</Text>
-					{" → "}
+					<Text style={{ color: catColor }}>{s("weaponName") || getTokenName(tokens, s("attackerId"))}</Text>
+					<Text color="gray"> → </Text>
 					<Text>{s("targetName") || getTokenName(tokens, s("targetId"))}</Text>
-					{" "}
-					<Text color="gray">
-						{s("damageType")} 距<Num color={NC.MUTED} value={n("distance")} />
-					</Text>
-					<Text style={{ color: NC.DAMAGE }}> {n("hitDamage")}伤害</Text>
-					{armorHit ? <Text style={{ color: NC.ARMOR }}> 护甲-{n("armorDamage")}(象限{n("armorQuadrant")})</Text> : null}
-					{hullHit ? <Text style={{ color: NC.HULL }}> 结构-{n("hullDamage")}</Text> : !hullHit && !shieldHit && empDamage === 0 ? <Text color="gray"> 未穿透</Text> : null}
-					{shieldHit ? <Text style={{ color: NC.SHIELD }}> 护盾拦截+{n("fluxGenerated")}辐能</Text> : null}
-					{empDamage > 0 ? <Text style={{ color: NC.SHIELD }}> EMP+{empDamage}硬辐能</Text> : null}
+					<Text color="gray"> 距<Num color={NC.MUTED} value={n("distance")} /></Text>
+					<Text style={{ color: NC.DAMAGE }}> {n("hitDamage")} 伤</Text>
+					{armorHit && <Text style={{ color: NC.ARMOR }}> 甲-{n("armorDamage")}</Text>}
+					{hullHit && <Text style={{ color: NC.HULL }}> 结构-{n("hullDamage")}</Text>}
+					{shieldHit ? <Text style={{ color: NC.SHIELD }}> 护盾+{n("fluxGenerated")} 辐能</Text> : null}
+					{empDamage > 0 && <Text style={{ color: NC.SHIELD }}> EMP {empDamage}</Text>}
+					{!hullHit && !armorHit && !shieldHit && empDamage === 0 && <Text color="gray"> 未穿透</Text>}
 				</span>
 			);
 		}
 		case BattleLogType.DEVIATION:
 			return (
 				<span>
-					<Text style={{ color: catColor }}>
-						{s("weaponName") || s("attackerName") || getTokenName(tokens, s("attackerId"))}
-					</Text>
-					{" → "}
+					<Text style={{ color: catColor }}>{s("weaponName") || getTokenName(tokens, s("attackerId"))}</Text>
+					<Text color="gray"> → </Text>
 					<Text>{s("targetName") || getTokenName(tokens, s("targetId"))}</Text>
-					{" "}
-					<Text color="gray">偏差未命中</Text>
+					<Text color="gray"> 偏差未命中</Text>
 				</span>
 			);
 		case BattleLogType.DESTROYED:
 			return (
 				<span>
-					<Text style={{ color: NC.DAMAGE }}>
-						{s("tokenName") || getTokenName(tokens, s("tokenId"))}
+					<Text style={{ color: NC.DAMAGE, fontWeight: 600 }}>
+						{s("tokenName") || getTokenName(tokens, s("tokenId"))} 被摧毁
 					</Text>
-					<Text style={{ color: NC.DAMAGE }}>被摧毁</Text>
 				</span>
 			);
 		case BattleLogType.MOVE: {
@@ -152,16 +192,15 @@ const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => 
 				return (
 					<span>
 						<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-						<Text color="gray">移动 无位移</Text>
+						<Text color="gray"> 原地不动</Text>
 					</span>
 				);
 			}
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					{" 移动"}
-					{hasFwd ? <><Text style={{ color: NC.MOVE }}>前后 {fwd}</Text>{" "}</> : null}
-					{hasStr ? <Text style={{ color: NC.MOVE }}>侧移 {str}</Text> : null}
+					{hasFwd && <Text style={{ color: NC.MOVE }}> 前后 {fwd}</Text>}
+					{hasStr && <Text style={{ color: NC.MOVE }}> 侧移 {str}</Text>}
 				</span>
 			);
 		}
@@ -169,7 +208,7 @@ const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => 
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					{" 旋转 "}
+					<Text color="gray"> 转向 </Text>
 					<Text style={{ color: NC.ROTATE }}>{n("angle")}°</Text>
 				</span>
 			);
@@ -177,14 +216,14 @@ const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => 
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					<Text style={{ color: NC.SHIELD }}>{b("active") ? "开启" : "关闭"}护盾</Text>
+					<Text style={{ color: NC.SHIELD }}> {b("active") ? "开启" : "关闭"}护盾</Text>
 				</span>
 			);
 		case BattleLogType.SHIELD_ROTATE:
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					{" 护盾转向 "}
+					<Text color="gray"> 护盾转向 </Text>
 					<Text style={{ color: NC.SHIELD }}>{n("direction")}°</Text>
 				</span>
 			);
@@ -192,42 +231,42 @@ const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => 
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					<Text style={{ color: NC.DISSIPATION }}>开始排散</Text>
+					<Text style={{ color: NC.DISSIPATION }}> 开始排散</Text>
 				</span>
 			);
 		case BattleLogType.OVERLOADED:
 			return (
 				<span>
-					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					<Text style={{ color: NC.DAMAGE }}>舰船过载</Text>
+					<Text style={{ color: "#f1c40f", fontWeight: 600 }}>{s("tokenName")} 过载</Text>
+					{s("reason") === "shield_upkeep" && <Text color="gray"> 护盾维持</Text>}
 				</span>
 			);
 		case BattleLogType.OVERLOAD_END:
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					<Text style={{ color: NC.DISSIPATION }}>过载恢复</Text>
+					<Text style={{ color: NC.DISSIPATION }}> 过载恢复</Text>
 				</span>
 			);
 		case BattleLogType.FLUX_SETTLEMENT: {
-			const changetype = s("changeType", "neutral");
-			const sign = changetype === "increase" ? "+" : changetype === "decrease" ? "-" : "";
+			const changeType = s("changeType", "neutral");
+			const sign = changeType === "increase" ? "+" : changeType === "decrease" ? "-" : "";
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					{" 辐能结算 "}
-					<Text style={{ color: NC.FLUX }}>{n("fluxBefore")}→{n("fluxAfter")}({sign}{n("fluxChange")})</Text>
-					{n("shieldUpkeep") ? <Text style={{ color: NC.SHIELD }}> 护盾维持+{n("shieldUpkeep")}</Text> : null}
-					{n("ventingCleared") && n("ventingCleared")! > 0 ? <Text style={{ color: NC.DISSIPATION }}> 排散{n("ventingCleared")}</Text> : null}
+					<Text color="gray"> 辐能 </Text>
+					<Text style={{ color: NC.FLUX }}>
+						{n("fluxBefore")}→{n("fluxAfter")}({sign}{n("fluxChange")})
+					</Text>
+					{(n("shieldUpkeep") ?? 0) > 0 && <Text style={{ color: NC.SHIELD }}> 护盾 {n("shieldUpkeep")}</Text>}
+					{(n("ventingCleared") ?? 0) > 0 && <Text style={{ color: NC.DISSIPATION }}> 排散 {n("ventingCleared")}</Text>}
 				</span>
 			);
 		}
 		case BattleLogType.ROUND_END:
 			return (
 				<span>
-					<Text style={{ color: catColor }}>
-						第{n("round")}回合结束
-					</Text>
+					<Text style={{ color: "#f39c12", fontWeight: 600 }}>第 {n("round")} 回合结算</Text>
 					<Text color="gray"> 阶段 {s("phase")}</Text>
 				</span>
 			);
@@ -235,14 +274,14 @@ const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => 
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					<Text color="gray">结束回合</Text>
+					<Text color="gray"> 结束回合</Text>
 				</span>
 			);
 		case BattleLogType.ADVANCE_PHASE:
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("tokenName")}</Text>
-					<Text color="gray">推进 {s("fromPhase")}→{s("toPhase")}</Text>
+					<Text color="gray"> 推进 {s("fromPhase")}→{s("toPhase")}</Text>
 				</span>
 			);
 		case BattleLogType.DEPLOY: {
@@ -250,9 +289,10 @@ const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => 
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("playerName")}</Text>
-					<Text color="gray">部署了</Text>
-					{s("presetName") ? <Text style={{ color: catColor }}>{s("presetName")}</Text> : <Text style={{ color: catColor }}>{s("tokenName")}</Text>}
-					{posStr ? <Text style={{ color: NC.MOVE }}> {posStr}偏向{s("heading")}°</Text> : null}
+					<Text color="gray"> 部署 </Text>
+					<Text style={{ color: catColor }}>{s("presetName") || s("tokenName")}</Text>
+					{posStr && <Text style={{ color: NC.MOVE }}> {posStr}</Text>}
+					{s("heading") && <Text color="gray"> 朝向 {s("heading")}°</Text>}
 				</span>
 			);
 		}
@@ -260,49 +300,46 @@ const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => 
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("playerName")}</Text>
-					<Text color="gray">编辑 {s("tokenName") || getTokenName(tokens, s("tokenId"))}</Text>
-					{s("reason") ? <Text color="gray">({s("reason")})</Text> : null}
+					<Text color="gray"> 编辑 {s("tokenName") || getTokenName(tokens, s("tokenId"))}</Text>
+					{s("reason") && <Text color="gray">（{s("reason")}）</Text>}
 				</span>
 			);
 		case BattleLogType.GAME_STARTED:
 			return (
 				<span>
-					<Text style={{ color: "#4fc3ff" }}>游戏开始</Text>
+					<Text style={{ color: "#4fc3ff", fontWeight: 600 }}>推演开始</Text>
 					<Text color="gray"> 首轮 {s("firstFaction")}</Text>
 				</span>
 			);
-		case BattleLogType.FACTION_CHANGE: {
-			const turnInfo = n("turn") ? ` 第${n("turn")}回合` : "";
+		case BattleLogType.FACTION_CHANGE:
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("fromFaction")}</Text>
-					{" → "}
+					<Text color="gray"> → </Text>
 					<Text style={{ color: "#4fc3ff" }}>{s("toFaction")}</Text>
-					<Text color="gray">{turnInfo}</Text>
+					{n("turn") ? <Text color="gray"> 第 {n("turn")} 回合</Text> : null}
 				</span>
 			);
-		}
 		case BattleLogType.PLAYER_JOIN:
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("playerName")}</Text>
-					<Text color="gray">加入游戏</Text>
-					{s("faction") ? <Text color="gray">({s("faction")})</Text> : null}
+					<Text color="gray"> 加入{s("faction") ? `（${s("faction")}）` : ""}</Text>
 				</span>
 			);
 		case BattleLogType.PLAYER_LEAVE:
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("playerName")}</Text>
-					<Text color="gray">离开游戏</Text>
+					<Text color="gray"> 离开</Text>
 				</span>
 			);
 		case BattleLogType.PING:
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("playerName")}</Text>
-					<Text color="gray">标定了一处坐标</Text>
-					<Text style={{ color: NC.MOVE }}> ({n("x")}, {n("y")})</Text>
+					<Text color="gray"> 标定 </Text>
+					<Text style={{ color: NC.MOVE }}>({n("x")}, {n("y")})</Text>
 				</span>
 			);
 		case BattleLogType.ROLL: {
@@ -311,66 +348,129 @@ const LogRenderer: React.FC<LogRendererProps> = React.memo(({ log, tokens }) => 
 			return (
 				<span>
 					<Text style={{ color: catColor }}>{s("playerName")}</Text>
-					<Text style={{ color: diceColor }}>
-						{" "}{s("diceType")}×{n("count")}
-					</Text>
-					<Text color="gray">
-						{" → "}[{results.join(", ")}] =<Text style={{ color: diceColor }}> {n("sum")}</Text>
-					</Text>
+					<Text style={{ color: diceColor }}> {s("diceType")}×{n("count")}</Text>
+					<Text color="gray"> [{results.join(" ")}] =</Text>
+					<Text style={{ color: diceColor }}> {n("sum")}</Text>
 				</span>
 			);
 		}
 		case BattleLogType.SYSTEM:
-			return <span><Text color="gray">{s("message")}</Text></span>;
+			return (
+				<span>
+					<Text color="gray">{s("message")}</Text>
+				</span>
+			);
 		default:
-			return <span><Text color="gray">{log.type}: {JSON.stringify(d)}</Text></span>;
+			return (
+				<span>
+					<Text color="gray">{log.type}: {JSON.stringify(d)}</Text>
+				</span>
+			);
 	}
 });
 
 LogRenderer.displayName = "LogRenderer";
-
-const RENDER_LIMIT = 250;
 
 export const CombatLogPanel: React.FC = () => {
 	const logs = useGameLogs();
 	const tokens = useGameTokens();
 
 	const [filter, setFilter] = useState<string | null>(null);
-	const [autoScroll, setAutoScroll] = useState(true);
+	const [following, setFollowing] = useState(true);
+	const [unread, setUnread] = useState(0);
+	const [showOnlyKey, setShowOnlyKey] = useState(false);
 	const listRef = useRef<HTMLDivElement>(null);
 
-	const filteredLogs = useMemo(() => {
-		if (logs.length === 0) return [];
-		const filtered = filter
-			? logs.filter((log) => BATTLE_LOG_CATEGORY_MAP[log.type] === filter)
-			: logs;
-		// 最新在上：取尾部 N 条再倒序，避免整段日志 DOM
-		return filtered.slice(-RENDER_LIMIT).reverse();
-	}, [logs, filter]);
+	const entries = useMemo(() => buildEntries(logs), [logs]);
 
+	const filteredEntries = useMemo(() => {
+		let list = entries;
+		if (filter) list = list.filter((e) => BATTLE_LOG_CATEGORY_MAP[e.log.type] === filter);
+		if (showOnlyKey) list = list.filter((e) => KEY_EVENT_TYPES.has(e.log.type));
+		return list.length > RENDER_LIMIT ? list.slice(-RENDER_LIMIT) : list;
+	}, [entries, filter, showOnlyKey]);
+
+	const keyCount = useMemo(
+		() => entries.reduce((sum, e) => (KEY_EVENT_TYPES.has(e.log.type) ? sum + 1 : sum), 0),
+		[entries],
+	);
+
+	const lastKeyRef = useRef<string | null>(null);
+	const lastLenRef = useRef(0);
+	const followRef = useRef(true);
+
+	const scrollToBottom = useCallback(() => {
+		const el = listRef.current;
+		if (el) el.scrollTop = el.scrollHeight;
+		setUnread(0);
+	}, []);
+
+	// 新日志到达：跟随则滚到底部，否则累计新增条数（含合并计数变化）
 	useEffect(() => {
-		if (autoScroll && listRef.current) {
-			listRef.current.scrollTop = 0;
-		}
-	}, [filteredLogs, autoScroll]);
+		const len = filteredEntries.length;
+		const last = filteredEntries[len - 1];
+		const lastKey = last ? `${last.log.timestamp}-${last.count}` : null;
+		const prevLen = lastLenRef.current;
+		const isNew = len > prevLen || (lastKey !== null && lastKey !== lastKeyRef.current);
+		const added = len > prevLen ? len - prevLen : 1;
+		lastLenRef.current = len;
+		lastKeyRef.current = lastKey;
+		if (!isNew) return;
 
+		if (followRef.current) scrollToBottom();
+		else setUnread((n) => n + added);
+	}, [filteredEntries, scrollToBottom]);
+
+	// 切换过滤：重算已渲染列表并回到最新
+	useEffect(() => {
+		setUnread(0);
+		lastLenRef.current = 0;
+		lastKeyRef.current = null;
+		if (followRef.current) scrollToBottom();
+	}, [filter, showOnlyKey, scrollToBottom]);
+
+	const setFollow = useCallback((value: boolean) => {
+		followRef.current = value;
+		setFollowing(value);
+	}, []);
+
+	// 手动暂停时视口若仍在底部，后续滚动不再自动恢复跟随
 	const handleScroll = useCallback(() => {
 		const el = listRef.current;
 		if (!el) return;
-		const atTop = el.scrollTop < 24;
-		if (atTop && !autoScroll) {
-			setAutoScroll(true);
-		} else if (!atTop && autoScroll) {
-			setAutoScroll(false);
+		if (followRef.current) {
+			const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD;
+			if (!atBottom) setFollow(false);
+			return;
 		}
-	}, [autoScroll]);
+		if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) {
+			setFollow(true);
+			setUnread(0);
+		}
+	}, [setFollow]);
+
+	const resumeFollow = useCallback(() => {
+		setFollow(true);
+		scrollToBottom();
+	}, [setFollow, scrollToBottom]);
 
 	return (
-		<Flex direction="column" className="combat-log-panel" style={{ height: "100%" }}>
-			<Flex align="center" gap="1" px="2" py="1" className="combat-log-header" wrap="wrap">
+		<Flex className="combat-log-panel">
+			<Flex align="center" gap="1" className="combat-log-header" wrap="wrap">
 				<Text size="1" weight="bold">日志</Text>
-				<Text size="1" color="gray">({logs.length}{logs.length > RENDER_LIMIT ? ` · 显示最近 ${RENDER_LIMIT}` : ""})</Text>
-				<Box style={{ flex: 1 }} />
+				<Text size="1" color="gray" className="combat-log-count">
+					{entries.length} 条{filteredEntries.length !== entries.length ? ` / 筛选 ${filteredEntries.length}` : ""}
+				</Text>
+				<Box className="combat-log-spacer" />
+				<button
+					type="button"
+					className={`combat-log-chip ${showOnlyKey ? "combat-log-chip--key" : ""}`}
+					onClick={() => setShowOnlyKey((v) => !v)}
+					aria-pressed={showOnlyKey}
+					title="只看摧毁、过载、回合结算与开局"
+				>
+					关键 {keyCount}
+				</button>
 				{FILTER_CATEGORIES.map((cat) => {
 					const isActive = filter === cat;
 					const meta = cat ? CATEGORY_META[cat] : null;
@@ -378,71 +478,87 @@ export const CombatLogPanel: React.FC = () => {
 						<button
 							key={cat ?? "__all__"}
 							type="button"
-							className={`combat-log-filter-btn ${isActive ? "combat-log-filter-btn--active" : ""}`}
-							style={isActive && meta ? { backgroundColor: meta.color, color: "#fff" } : undefined}
-							onClick={() => setFilter(isActive ? null : cat)}
+							className={`combat-log-chip ${isActive ? "combat-log-chip--active" : ""}`}
+							style={isActive && meta ? { color: meta.color, borderColor: meta.color, background: `${meta.color}1f` } : undefined}
+							onClick={() => setFilter(cat)}
+							aria-pressed={isActive}
 						>
 							{meta ? meta.label : "全部"}
 						</button>
 					);
 				})}
 			</Flex>
-			<Box
-				ref={listRef}
-				className="combat-log-list"
-				style={{ flex: 1, overflowY: "auto", minHeight: 0 }}
-				onScroll={handleScroll}
-			>
-				{filteredLogs.length === 0 ? (
-					<Flex align="center" justify="center" style={{ height: "100%", opacity: 0.5 }}>
-						<Text size="1" color="gray">{logs.length === 0 ? "暂无日志" : "无匹配日志"}</Text>
+
+			<Box ref={listRef} className="combat-log-list" onScroll={handleScroll}>
+				{filteredEntries.length === 0 ? (
+					<Flex className="combat-log-empty" direction="column" align="center" justify="center" gap="2">
+						<Text size="1" color="gray">
+							{logs.length === 0
+								? "暂无日志"
+								: showOnlyKey
+									? "暂无关键事件"
+									: filter
+										? `暂无${CATEGORY_META[filter]?.label ?? ""}记录`
+										: "暂无日志"}
+						</Text>
+						{logs.length > 0 && (filter || showOnlyKey) && (
+							<button
+								type="button"
+								className="combat-log-chip"
+								onClick={() => {
+									setFilter(null);
+									setShowOnlyKey(false);
+								}}
+							>
+								显示全部 {entries.length} 条
+							</button>
+						)}
 					</Flex>
 				) : (
-					filteredLogs.map((log, idx) => {
+					filteredEntries.map((entry) => {
+						const log = entry.log;
 						const cat = BATTLE_LOG_CATEGORY_MAP[log.type] ?? BattleLogCategory.SYSTEM;
 						const catColor = CATEGORY_META[cat]?.color ?? "#6b8aaa";
+						const isKey = KEY_EVENT_TYPES.has(log.type);
 						return (
 							<Flex
-								key={`${log.timestamp}-${idx}`}
-								className="combat-log-entry"
-								gap="1"
-								px="2"
-								py="1"
+								key={entry.key}
+								className={`combat-log-entry ${isKey ? `combat-log-entry--key combat-log-entry--${log.type}` : ""}`}
+								style={isKey ? { borderLeftColor: catColor } : undefined}
+								align="start"
 							>
-								<Box
-									className="combat-log-dot"
-									style={{ backgroundColor: catColor }}
-								/>
-								<Box style={{ flex: 1, minWidth: 0 }} className="combat-log-entry__body">
+								<Box className="combat-log-dot" style={{ backgroundColor: catColor }} />
+								<Box className="combat-log-entry__body">
 									<LogRenderer log={log} tokens={tokens} />
+									{entry.count > 1 && <Text className="combat-log-merged" color="gray">合并 {entry.count} 发</Text>}
 								</Box>
-								<Text
-									size="1"
-									color="gray"
-									style={{
-										flexShrink: 0,
-										lineHeight: "18px",
-										opacity: 0.6,
-									}}
-								>
-									{formatTime(log.timestamp)}
-								</Text>
+								<Text size="1" color="gray" className="combat-log-time">{formatTime(log.timestamp)}</Text>
 							</Flex>
 						);
 					})
 				)}
 			</Box>
-			{!autoScroll && filteredLogs.length > COLLAPSE_THRESHOLD && (
-				<Box className="combat-log-scroll-hint">
-					<button
-						type="button"
-						className="combat-log-filter-btn combat-log-filter-btn--active"
-						onClick={() => setAutoScroll(true)}
-					>
-						回到底部
+
+			<Flex className="combat-log-footer" align="center" gap="2">
+				<button
+					type="button"
+					className={`combat-log-follow ${following ? "combat-log-follow--on" : ""}`}
+					onClick={() => (following ? setFollow(false) : resumeFollow())}
+					aria-pressed={following}
+					title={following ? "暂停自动滚动" : "恢复跟随最新"}
+				>
+					{following ? <Pause size={10} /> : <Play size={10} />}
+					{following ? "跟随中" : "已暂停"}
+				</button>
+				{!following && unread > 0 && <Text size="1" className="combat-log-unread">+{unread} 条新日志</Text>}
+				<Box className="combat-log-spacer" />
+				{!following && filteredEntries.length > 0 && (
+					<button type="button" className="combat-log-jump" onClick={resumeFollow}>
+						<ArrowDown size={10} />
+						回到最新
 					</button>
-				</Box>
-			)}
+				)}
+			</Flex>
 		</Flex>
 	);
 };

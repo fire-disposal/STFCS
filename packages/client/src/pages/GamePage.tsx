@@ -5,6 +5,8 @@ import {
 	useGameRoomId,
 	useGamePlayers,
 	useGamePlayerId,
+	useGameTurnCount,
+	useAllTokens,
 } from "@/state/stores/gameStore";
 import { useSocketRoom } from "@/network";
 import { notify } from "@/ui/shared/Notification";
@@ -19,7 +21,20 @@ import {
 	Switch,
 	Separator,
 } from "@radix-ui/themes";
-import { Crown, Settings, Users, CheckCircle, XCircle, Info, Move, Crosshair, Shield } from "lucide-react";
+import {
+	Crown,
+	Settings,
+	Users,
+	CheckCircle,
+	XCircle,
+	Info,
+	Move,
+	Crosshair,
+	Shield,
+	Monitor,
+	MousePointer2,
+	KeyRound,
+} from "lucide-react";
 import React, { useState, useMemo, useRef } from "react";
 import type { SocketNetworkManager } from "@/network";
 import { ErrorBoundary } from "@/ui/shared/ErrorBoundary";
@@ -31,6 +46,7 @@ import ShieldPanel from "@/ui/panels/ShieldPanel";
 import TopBar from "@/ui/panels/TopBar";
 import RightSidebar from "@/ui/panels/RightSidebar";
 import { useGameAction } from "@/hooks/useGameAction";
+import { AccountPassword } from "@/ui/shared/AccountPassword";
 import { Avatar } from "@/ui/shared/Avatar";
 import { OverlayClient } from "@/network/OverlayClient";
 import type { OverlayHandlers } from "@/renderer/core/PixiCanvas";
@@ -40,6 +56,7 @@ import { PLAYER_OVERLAY_COLORS } from "@vt/data";
 import { screenToWorld } from "@/utils/coordinateSystem";
 import { copyText } from "@/utils/clipboard";
 import "@/ui/panels/room-player-list.css";
+import "./game-shell.css";
 
 interface GamePageProps {
 	networkManager: SocketNetworkManager;
@@ -64,6 +81,9 @@ export const GamePage: React.FC<GamePageProps> = ({ networkManager, onLeaveRoom 
 	const players = useGamePlayers();
 	const roomId = useGameRoomId();
 	const playerId = useGamePlayerId();
+	const tokens = useAllTokens();
+	const tokenCount = tokens.length;
+	const turnCount = useGameTurnCount();
 
 	React.useEffect(() => {
 		if (!socket || !roomId || !playerId) return;
@@ -198,7 +218,7 @@ export const GamePage: React.FC<GamePageProps> = ({ networkManager, onLeaveRoom 
 	const { send } = useGameAction();
 
 	const currentPlayer = playerId ? players[playerId] : undefined;
-	const isHost = currentPlayer?.role === "HOST";
+	const isHost = currentPlayer?.role === "HOST" || gameState?.ownerId === playerId;
 
 	// 底部栏仅保留核心战斗Tab
 	const tabs: TabConfig[] = useMemo(() => [
@@ -257,7 +277,7 @@ export const GamePage: React.FC<GamePageProps> = ({ networkManager, onLeaveRoom 
 
 	return (
 		<ErrorBoundary>
-		<Box style={{ height: "100vh", display: "flex", flexDirection: "column", background: "#0a0e14", color: "#cfe8ff" }}>
+		<div className="game-shell">
 			<TopBar
 				onSettings={() => setShowSettings(true)}
 				onLeave={onLeaveRoom}
@@ -271,8 +291,8 @@ export const GamePage: React.FC<GamePageProps> = ({ networkManager, onLeaveRoom 
 				}}
 			/>
 
-			<Box style={{ flex: 1, display: "flex", minHeight: 0, overflow: "hidden" }}>
-				<Box style={{ flex: 1, position: "relative", overflow: "hidden" }}>
+			<div className="game-shell__main">
+				<div className="game-shell__stage" id="game-wrap">
 					<PixiCanvas
 						onOverlaySetup={setOverlayHandlers}
 						overlayClientRef={overlayClientRef}
@@ -281,10 +301,24 @@ export const GamePage: React.FC<GamePageProps> = ({ networkManager, onLeaveRoom 
 						onClearMyAnnotations={() => overlayClientRef.current?.sendClear("player", playerId ?? undefined)}
 					/>
 					<DicePanel />
-				</Box>
+					{tokenCount === 0 && (
+						<div className="game-shell__empty" role="status" aria-live="polite">
+							<Text size="2" weight="bold">
+								{gameState.battleResult ? "战场已清空" : "战场暂无舰船"}
+							</Text>
+							<Text size="1">
+								{gameState.battleResult
+									? "本局已结案，可在顶栏存档继续新一场推演"
+									: "从右侧预设面板选择舰船，部署到战场上"}
+							</Text>
+						</div>
+					)}
+				</div>
 
-				<RightSidebar networkManager={networkManager} />
-			</Box>
+				<aside className="game-shell__side" aria-label="侧栏面板">
+					<RightSidebar networkManager={networkManager} />
+				</aside>
+			</div>
 
 			<BattlePanel tabs={tabs} />
 
@@ -296,7 +330,7 @@ export const GamePage: React.FC<GamePageProps> = ({ networkManager, onLeaveRoom 
 						</Flex>
 					</Dialog.Title>
 					<Dialog.Description size="1" color="gray" mb="3">
-						房间 {roomId} · {connectedPlayers.length} 人在线
+						房间 {roomId}，{connectedPlayers.length} 人在线
 					</Dialog.Description>
 					<div className="room-player-list room-player-list--detailed">
 						{connectedPlayers.map(([id, p]) => (
@@ -386,54 +420,81 @@ export const GamePage: React.FC<GamePageProps> = ({ networkManager, onLeaveRoom 
 				}
 				setShowSettings(open);
 			}}>
-				<Dialog.Content style={{ maxWidth: 400 }}>
+				<Dialog.Content className="settings-dialog" style={{ maxWidth: 440 }}>
 					<Dialog.Title>
 						<Flex align="center" gap="2">
 							<Settings size={16} /> 设置
 						</Flex>
 					</Dialog.Title>
-					<Flex direction="column" gap="3">
-						<Text size="1" weight="bold" color="gray">血条显示</Text>
-						<Flex align="center" justify="between">
-							<Text size="2">血条单位HP</Text>
-							<TextField.Root
-								size="1"
-								value={draftHpPerBar.toString()}
-								onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDraftHpPerBar(Number(e.target.value) || 20)}
-								style={{ width: 60 }}
-							/>
-						</Flex>
-						<Text size="1" color="gray">每个 | 符号代表的HP数量</Text>
+					<Dialog.Description size="1" color="gray" mb="3">
+						显示偏好立即生效，账号密码需单独保存。
+					</Dialog.Description>
+					<div className="settings-body">
+						<section className="settings-section" aria-labelledby="settings-display">
+							<h3 className="settings-section__title" id="settings-display">
+								<Monitor size={13} aria-hidden /> 显示
+							</h3>
+							<Flex align="center" justify="between">
+								<Text size="2" id="settings-hp-label">血条单位HP</Text>
+								<TextField.Root
+									size="1"
+									type="number"
+									min={1}
+									aria-labelledby="settings-hp-label"
+									value={draftHpPerBar.toString()}
+									onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDraftHpPerBar(Number(e.target.value) || 20)}
+									style={{ width: 72 }}
+								/>
+							</Flex>
+							<Text size="1" color="gray">每个 | 符号代表的 HP 数量</Text>
+						</section>
 
 						<Separator size="4" />
 
-						<Text size="1" weight="bold" color="gray">交互</Text>
-						<Flex align="center" justify="between">
-							<Text size="2">禁用右键菜单</Text>
-							<Switch size="1" checked={suppressContextMenu} onCheckedChange={toggleSuppressContextMenu} />
-						</Flex>
-						<Text size="1" color="gray">拦截浏览器右键菜单，提升右键拖拽体验</Text>
+						<section className="settings-section" aria-labelledby="settings-interaction">
+							<h3 className="settings-section__title" id="settings-interaction">
+								<MousePointer2 size={13} aria-hidden /> 交互
+							</h3>
+							<Flex align="center" justify="between">
+								<Text size="2">禁用右键菜单</Text>
+								<Switch size="1" checked={suppressContextMenu} onCheckedChange={toggleSuppressContextMenu} />
+							</Flex>
+							<Text size="1" color="gray">拦截浏览器右键菜单，右键拖拽不会弹出菜单</Text>
+							<Flex align="center" justify="between" className="settings-section__row">
+								<Text size="2">快捷键</Text>
+								<Button size="1" variant="soft" color="gray" onClick={() => { setShowSettings(false); setShowShortcuts(true); }}>
+									<KeyRound size={12} aria-hidden /> 查看
+								</Button>
+							</Flex>
+						</section>
 
 						<Separator size="4" />
 
-						<Flex justify="end" gap="2">
-							<Button size="1" variant="soft" color="gray" onClick={() => {
-								setDraftHpPerBar(hpPerBar);
-								setShowSettings(false);
-							}}>
-								取消
-							</Button>
-							<Button size="1" variant="solid" onClick={() => {
-								setHpPerBar(draftHpPerBar);
-								setShowSettings(false);
-							}}>
-								保存
-							</Button>
-						</Flex>
+						<section className="settings-section" aria-labelledby="settings-account">
+							<h3 className="settings-section__title" id="settings-account">
+								<KeyRound size={13} aria-hidden /> 账号
+							</h3>
+							<AccountPassword networkManager={networkManager} />
+						</section>
+					</div>
+
+					<Flex justify="end" gap="2" mt="3" className="settings-footer">
+						<Button size="1" variant="soft" color="gray" onClick={() => {
+							setDraftHpPerBar(hpPerBar);
+							setShowSettings(false);
+						}}>
+							取消
+						</Button>
+						<Button size="1" variant="solid" onClick={() => {
+							setHpPerBar(draftHpPerBar);
+							setShowSettings(false);
+						}}>
+							保存显示设置
+						</Button>
 					</Flex>
 				</Dialog.Content>
 			</Dialog.Root>
-		</Box>
+		</div>
 		</ErrorBoundary>
 	);
 };

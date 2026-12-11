@@ -15,12 +15,54 @@ import { calculateWeaponAttack } from "../rules/weapon.js";
 import { calculateDamage, calculateEmpDamage } from "../rules/damage.js";
 import { calculateModifiedValue } from "./modifier.js";
 import { validateAttackAllocations } from "../rules/targeting.js";
-import { angleBetween, distanceBetween } from "@vt/data";
+import { angleBetween, distanceBetween, getMountWorldPosition, mountOffsetToScreen } from "@vt/data";
 import type { CombatToken, WeaponRuntime } from "@vt/data";
 
-export interface WeaponAllocation {
+interface WeaponAllocation {
   mountId: string;
   targets: { targetId: string; shotCount: number; quadrant?: number }[];
+}
+
+/**
+ * 每发开火前的射界/射程复核：客户端只提供射界内的目标，但请求可直接构造，
+ * 引擎必须自行拒绝越界射击（使用与目标计算一致的挂载点与射界定义）。
+ */
+function canWeaponReach(
+  attacker: CombatToken,
+  mount: NonNullable<CombatToken["spec"]["mounts"]>[number],
+  weaponSpec: { range: number; minRange?: number | undefined },
+  mountWorldPos: { x: number; y: number },
+  targetPos: { x: number; y: number }
+): boolean {
+  const dist = distanceBetween(mountWorldPos, targetPos);
+  const effectiveRange = weaponSpec.range * (attacker.spec.rangeModifier || 1.0);
+  if (dist < (weaponSpec.minRange || 0) || dist > effectiveRange) return false;
+
+  if (mount.arc >= 360) return true;
+  const targetAngle = angleBetween(mountWorldPos, targetPos);
+  const weaponFacing = (attacker.runtime?.heading || 0) + (mount.facing || 0);
+  const relative = ((targetAngle - weaponFacing + 540) % 360) - 180;
+  return Math.abs(relative) <= mount.arc / 2;
+}
+
+/** 解析客户端 allocations 负载（shots / shotCount 两种字段名都接受） */
+function parseAllocations(raw: unknown): WeaponAllocation[] {
+  const rawAllocations = raw as Array<Record<string, unknown>> | undefined;
+  return (rawAllocations ?? []).map((alloc) => {
+    const rawTargets = alloc["targets"] as Array<Record<string, unknown>> | undefined;
+    return {
+      mountId: alloc["mountId"] as string,
+      targets: (rawTargets ?? []).map((t) => {
+        const entry: { targetId: string; shotCount: number; quadrant?: number } = {
+          targetId: t["targetId"] as string,
+          shotCount: (t["shotCount"] ?? t["shots"] ?? 1) as number,
+        };
+        const q = t["quadrant"];
+        if (q !== undefined) entry.quadrant = q as number;
+        return entry;
+      }),
+    };
+  });
 }
 
 /**
@@ -31,11 +73,11 @@ function resolveOverload(
   ship: CombatToken,
   attackerSpec: CombatToken["spec"],
   attackerRuntime: CombatToken["runtime"],
-  totalFluxCost: number,
+  fluxSoftAfterFire: number,
   updatedWeapons: WeaponRuntime[],
   events: ReturnType<typeof createEngineEvent>[]
 ): Record<string, unknown> {
-  const newAttackerFluxSoft = Math.round((attackerRuntime.fluxSoft ?? 0) + totalFluxCost);
+  const newAttackerFluxSoft = Math.round(fluxSoftAfterFire);
   const newAttackerTotalFlux = newAttackerFluxSoft + Math.round(attackerRuntime.fluxHard ?? 0);
   const attackerCapacity = Math.round(attackerSpec.fluxCapacity ?? 0);
   const attackerOverloaded = newAttackerTotalFlux >= attackerCapacity && !attackerRuntime.overloaded;
@@ -72,29 +114,20 @@ export function applyCombat(context: EngineContext): EngineResult {
   const { state, ship } = context;
   const payload = context.payload as Record<string, unknown>;
 
-  if (!ship) return { runtimeUpdates: [], events: [] };
+  if (!ship) return { runtimeUpdates: [], events: [], error: { code: "TOKEN_NOT_FOUND", message: "舰船不存在" } };
 
   const runtimeUpdates: TokenRuntimeUpdate[] = [];
   const events: ReturnType<typeof createEngineEvent>[] = [];
 
-  const rawAllocations = payload["allocations"] as Array<Record<string, unknown>> | undefined;
-  if (!rawAllocations || rawAllocations.length === 0) return { runtimeUpdates, events };
+  const allocations = parseAllocations(payload["allocations"]);
+  if (allocations.length === 0) return { runtimeUpdates, events };
 
-  const allocations: WeaponAllocation[] = rawAllocations.map((alloc) => {
-    const rawTargets = alloc["targets"] as Array<Record<string, unknown>> | undefined;
-    return {
-      mountId: alloc["mountId"] as string,
-      targets: (rawTargets ?? []).map((t) => {
-        const entry: { targetId: string; shotCount: number; quadrant?: number } = {
-          targetId: t["targetId"] as string,
-          shotCount: (t["shotCount"] ?? t["shots"] ?? 1) as number,
-        };
-        const q = t["quadrant"];
-        if (q !== undefined) entry.quadrant = q as number;
-        return entry;
-      }),
-    };
-  });
+  if (ship.runtime?.destroyed) {
+    return { runtimeUpdates, events, error: { code: "ATTACK_INVALID", message: "舰船已摧毁，无法行动" } };
+  }
+  if (ship.runtime?.hasFired) {
+    return { runtimeUpdates, events, error: { code: "ATTACK_INVALID", message: "本回合已开火" } };
+  }
 
   const validation = validateAttackAllocations(ship, allocations);
   if (!validation.valid) {
@@ -111,6 +144,10 @@ export function applyCombat(context: EngineContext): EngineResult {
   let totalFluxCost = 0;
   const updatedWeapons = attackerRuntime.weapons ? [...attackerRuntime.weapons] : [];
 
+  // 同一目标在一次开火中会被多发命中：逐发按已累计状态结算，
+  // 而不是每发都拿开火前的旧状态重算（否则后一发会覆盖前一发的战果）。
+  const targetStates = new Map<string, CombatToken["runtime"]>();
+
   for (const alloc of allocations) {
     const mount = attackerSpec.mounts?.find((m) => m.id === alloc.mountId);
     const weaponIdx = updatedWeapons.findIndex((w) => w.mountId === alloc.mountId);
@@ -121,27 +158,39 @@ export function applyCombat(context: EngineContext): EngineResult {
     if (!weaponSpec) continue;
 
     let lastHitTargetPos = attackerPos;
+    const mountWorldPos = getMountWorldPosition(attackerPos, attackerRuntime.heading || 0, mountOffsetToScreen(mount.position || { x: 0, y: 0 }));
 
     for (const target of alloc.targets) {
       const targetToken = state.tokens[target.targetId];
       if (!targetToken) continue;
-      const targetRuntime = targetToken.runtime;
-      if (!targetRuntime || targetRuntime.destroyed) continue;
-      const targetPos = targetRuntime.position ?? { x: 0, y: 0 };
+      if (!targetToken.runtime || targetStates.get(target.targetId)?.destroyed) continue;
+      const targetPos = targetToken.runtime.position ?? { x: 0, y: 0 };
+      if (!canWeaponReach(ship, mount, weaponSpec, mountWorldPos, targetPos)) continue;
 
-      const attackResult = calculateWeaponAttack(
-        weaponSpec,
-        weaponRuntime,
-        attackerSpec,
-        attackerRuntime,
-        targetToken.spec,
-        targetRuntime,
-        attackerPos,
-        targetPos,
-        target.quadrant
-      );
+      // 分配到该目标的射击数（validateAttackAllocations 已约束总和 ≤ burstCount）
+      const projectilesPerShot = weaponSpec.projectilesPerShot || 1;
+      const volleys = Math.max(0, Math.floor(target.shotCount));
 
-      if (attackResult.hit) {
+      for (let volley = 0; volley < volleys; volley++) {
+        const targetRuntime = targetStates.get(target.targetId) ?? targetToken.runtime;
+        if (targetRuntime.destroyed) break;
+
+        const attackResult = calculateWeaponAttack(
+          weaponSpec,
+          weaponRuntime,
+          attackerSpec,
+          attackerRuntime,
+          targetToken.spec,
+          targetRuntime,
+          attackerPos,
+          targetPos,
+          target.quadrant
+        );
+
+        totalFluxCost += projectilesPerShot * (weaponSpec.fluxCostPerShot ?? 0);
+
+        if (!attackResult.hit) continue;
+
         lastHitTargetPos = targetPos;
 
         const attackerDamageDealt = calculateModifiedValue(1.0, attackerRuntime, "damageDealt");
@@ -193,7 +242,17 @@ export function applyCombat(context: EngineContext): EngineResult {
           }
         }
 
-        runtimeUpdates.push({ tokenId: target.targetId, updates: targetUpdates });
+        // 累计快照：后续弹丸以本发结算后的状态为准
+        targetStates.set(target.targetId, {
+          ...targetRuntime,
+          hull: newHull,
+          armor: newArmor,
+          fluxHard: newFluxHard,
+          overloaded,
+          destroyed,
+          ...(overloaded && targetRuntime.shield ? { shield: { active: false, direction: targetRuntime.shield.direction ?? 0 } } : {}),
+          ...(overloaded && targetUpdates["weapons"] ? { weapons: targetUpdates["weapons"] as typeof targetRuntime.weapons } : {}),
+        });
 
         events.push(createEngineEvent("attack", ship.$id, {
           attackerId: ship.$id,
@@ -201,9 +260,9 @@ export function applyCombat(context: EngineContext): EngineResult {
           weaponId: alloc.mountId,
           weaponName: mount.displayName ?? alloc.mountId,
           targetName: targetToken.metadata?.name ?? target.targetId,
-          baseDamage: Math.round(weaponSpec.damage),
-          projectileCount: weaponSpec.projectilesPerShot ?? 1,
+          projectileCount: projectilesPerShot,
           damageType: weaponSpec.damageType,
+          baseDamage: Math.round(weaponSpec.damage),
           distance: Math.round(distanceBetween(attackerPos, targetPos)),
           hitDamage: Math.round(attackResult.damage),
           finalDamage,
@@ -233,19 +292,43 @@ export function applyCombat(context: EngineContext): EngineResult {
           }));
         }
       }
-
-      totalFluxCost += weaponSpec.fluxCostPerShot ?? 0;
     }
 
-    const weaponHeading = angleBetween(attackerPos, lastHitTargetPos);
     updatedWeapons[weaponIdx] = {
       ...weaponRuntime,
       state: "FIRED" as const,
-      currentHeading: weaponHeading,
+      currentHeading: Math.round(angleBetween(attackerPos, lastHitTargetPos)),
     };
   }
 
-  const attackerUpdates = resolveOverload(ship, attackerSpec, attackerRuntime, totalFluxCost, updatedWeapons, events);
+  // 被摧毁后不再接受后续武器的射击（按累计状态判定）
+  for (const [tokenId, targetRuntime] of targetStates) {
+    runtimeUpdates.push({
+      tokenId,
+      updates: {
+        hull: targetRuntime.hull,
+        armor: targetRuntime.armor,
+        fluxHard: targetRuntime.fluxHard,
+        overloaded: targetRuntime.overloaded,
+        destroyed: targetRuntime.destroyed,
+        ...(targetRuntime.overloadTime !== undefined ? { overloadTime: targetRuntime.overloadTime } : {}),
+        ...(targetRuntime.shield ? { shield: targetRuntime.shield } : {}),
+        ...(targetRuntime.weapons ? { weapons: targetRuntime.weapons } : {}),
+      } as Record<string, unknown>,
+    });
+  }
+
+  const attackerUpdates = resolveOverload(
+    ship,
+    attackerSpec,
+    attackerRuntime,
+    (attackerRuntime.fluxSoft ?? 0) + totalFluxCost,
+    updatedWeapons,
+    events
+  );
+
+  // 开火消耗本回合舰船开火机会（与武器 FIRED 状态一起保证一回合只开火一次）
+  attackerUpdates["hasFired"] = true;
 
   runtimeUpdates.push({ tokenId: ship.$id, updates: attackerUpdates });
 
@@ -256,29 +339,26 @@ export function applyDeviation(context: EngineContext): EngineResult {
   const { state, ship } = context;
   const payload = context.payload as Record<string, unknown>;
 
-  if (!ship) return { runtimeUpdates: [], events: [] };
+  if (!ship) return { runtimeUpdates: [], events: [], error: { code: "TOKEN_NOT_FOUND", message: "舰船不存在" } };
 
   const runtimeUpdates: TokenRuntimeUpdate[] = [];
   const events: ReturnType<typeof createEngineEvent>[] = [];
 
-  const rawAllocations = payload["allocations"] as Array<Record<string, unknown>> | undefined;
-  if (!rawAllocations || rawAllocations.length === 0) return { runtimeUpdates, events };
+  const allocations = parseAllocations(payload["allocations"]);
+  if (allocations.length === 0) return { runtimeUpdates, events };
 
-  const allocations: WeaponAllocation[] = rawAllocations.map((alloc) => {
-    const rawTargets = alloc["targets"] as Array<Record<string, unknown>> | undefined;
-    return {
-      mountId: alloc["mountId"] as string,
-      targets: (rawTargets ?? []).map((t) => {
-        const entry: { targetId: string; shotCount: number; quadrant?: number } = {
-          targetId: t["targetId"] as string,
-          shotCount: (t["shotCount"] ?? t["shots"] ?? 1) as number,
-        };
-        const q = t["quadrant"];
-        if (q !== undefined) entry.quadrant = q as number;
-        return entry;
-      }),
-    };
-  });
+  if (ship.runtime?.destroyed) {
+    return { runtimeUpdates, events, error: { code: "ATTACK_INVALID", message: "舰船已摧毁，无法行动" } };
+  }
+  if (ship.runtime?.hasFired) {
+    return { runtimeUpdates, events, error: { code: "ATTACK_INVALID", message: "本回合已开火" } };
+  }
+
+  // 偏差同样是一次开火，必须满足与攻击一致的分配合法性
+  const validation = validateAttackAllocations(ship, allocations);
+  if (!validation.valid) {
+    return { runtimeUpdates, events, error: { code: "ATTACK_INVALID", message: validation.errors.join("; ") } };
+  }
 
   const attackerSpec = ship.spec;
   const attackerRuntime = ship.runtime;
@@ -312,18 +392,25 @@ export function applyDeviation(context: EngineContext): EngineResult {
         targetName: targetToken.metadata?.name ?? target.targetId,
       }));
 
-      totalFluxCost += weaponSpec.fluxCostPerShot ?? 0;
+      totalFluxCost += Math.max(0, target.shotCount) * (weaponSpec.fluxCostPerShot ?? 0);
     }
 
-    const weaponHeading = angleBetween(attackerPos, lastTargetPos);
     updatedWeapons[weaponIdx] = {
       ...weaponRuntime,
       state: "FIRED" as const,
-      currentHeading: weaponHeading,
+      currentHeading: Math.round(angleBetween(attackerPos, lastTargetPos)),
     };
   }
 
-  const attackerUpdates = resolveOverload(ship, attackerSpec, attackerRuntime, totalFluxCost, updatedWeapons, events);
+  const attackerUpdates = resolveOverload(
+    ship,
+    attackerSpec,
+    attackerRuntime,
+    (attackerRuntime.fluxSoft ?? 0) + totalFluxCost,
+    updatedWeapons,
+    events
+  );
+  attackerUpdates["hasFired"] = true;
 
   runtimeUpdates.push({ tokenId: ship.$id, updates: attackerUpdates });
 

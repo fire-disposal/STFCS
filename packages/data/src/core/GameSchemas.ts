@@ -476,6 +476,7 @@ export const GameRoomStateSchema = z.object({
 	ownerId: z.string(),
 	phase: GamePhaseSchema,
 	turnCount: z.number().default(0),
+	battleResult: z.object({ winnerFaction: z.string().nullable(), turn: z.number() }).optional(),
 	activeFaction: z.string().optional(),
 	factions: z.record(z.string(), FactionDefSchema).optional(),
 	initiativeOrder: z.array(z.string()).optional(),
@@ -488,6 +489,25 @@ export const GameRoomStateSchema = z.object({
 	createdAt: z.number(),
 });
 export type GameRoomState = z.infer<typeof GameRoomStateSchema>;
+
+/** undefined: 未分胜负；null: 全灭平局。尚未入场的派系不参战。 */
+export function eliminationWinner(tokens: GameRoomState["tokens"]): string | null | undefined {
+	let first: string | undefined;
+	let multiple = false;
+	let survivor: string | null = null;
+	for (const id in tokens) {
+		const runtime = tokens[id]!.runtime;
+		const faction = runtime.faction;
+		if (!faction) return undefined;
+		first ??= faction;
+		if (first !== faction) multiple = true;
+		if (!runtime.destroyed && runtime.hull > 0) {
+			if (survivor !== null && survivor !== faction) return undefined;
+			survivor = faction;
+		}
+	}
+	return multiple ? survivor : undefined;
+}
 
 // ============================================================
 // 玩家信息

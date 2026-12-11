@@ -359,6 +359,10 @@ export function validateRotation(
 export function validatePhaseAdvance(ship: any): { valid: boolean; error?: string } {
   const movement = getMovementState(ship);
 
+  if (ship.runtime?.destroyed) {
+    return { valid: false, error: "Ship is destroyed" };
+  }
+
   if (movement.hasMoved || movement.currentPhase === "DONE") {
     return { valid: false, error: "Ship has already completed movement this turn" };
   }

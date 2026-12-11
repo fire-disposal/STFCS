@@ -8,39 +8,50 @@ import type { RpcContext } from "../RpcServer.js";
 import { calculateShipWeaponTargets } from "../../../core/engine/rules/targeting.js";
 import { applyAction, CLIENT_ACTION_MAP } from "../../../core/engine/applyAction.js";
 
+/**
+ * game:action 的行动权校验（阶段 / 舰船 / 派系 / 操作类型）。
+ * 同步抛错；控制器或玩家任何一方不满足条件都无法执行。
+ */
+export function assertGameActionAllowed(p: WsPayload<"game:action">, ctx: RpcContext): string {
+    const state = ctx.room!.getStateManager().getState();
+    if (state.phase !== GamePhase.FACTION_ACTION) {
+        throw err("当前阶段不允许操作", ErrorCodes.INVALID_PHASE);
+    }
+
+    const token = ctx.room!.getCombatToken(p.tokenId);
+    if (!token) throw err("舰船不存在", ErrorCodes.TOKEN_NOT_FOUND);
+    if (token.runtime?.destroyed) throw err("舰船已摧毁，无法行动", ErrorCodes.TOKEN_DESTROYED);
+
+    // 派系回合对所有玩家一视同仁：只有当前行动派系的舰船能行动。
+    // 房主代控他人舰船同样受限；确需让敌对舰船提前行动，走 edit:token 的 DM 裁决。
+    if (!token.runtime?.faction) throw err("舰船缺少派系", ErrorCodes.FACTION_REQUIRED);
+    if (!state.activeFaction) throw err("当前没有行动派系", ErrorCodes.INVALID_PHASE);
+    if (token.runtime.faction !== state.activeFaction) throw err("不是你的派系回合", ErrorCodes.NOT_YOUR_TURN);
+
+    // 控制权：房主可代控当前行动方的任意舰船，玩家只能操作自己的舰船
+    ctx.requireTokenControl(p.tokenId);
+
+    const actionType = CLIENT_ACTION_MAP[p.action];
+    if (!actionType) {
+        throw err(`未知操作: ${p.action}`, ErrorCodes.UNKNOWN_ACTION);
+    }
+    return actionType;
+}
+
 export const gameHandlers = {
     action: async (payload: unknown, ctx: RpcContext) => {
         ctx.requireRoom();
         ctx.requirePlayer();
         const p = payload as WsPayload<"game:action">;
-        const room = ctx.room!;
 
-        // 阶段检查
-        const currentPhase = room.getStateManager().getState().phase;
-		if (currentPhase !== GamePhase.FACTION_ACTION) {
-            throw err("当前阶段不允许操作", ErrorCodes.INVALID_PHASE);
+        if (ctx.room!.getStateManager().getState().battleResult) {
+            throw err("推演已结束", ErrorCodes.INVALID_PHASE);
         }
 
-        // 权限检查：非房主需要 token 控制权
-        if (room.creatorId !== ctx.playerId) {
-            ctx.requireTokenControl(p.tokenId);
-
-            // 活跃派系检查：仅当前行动派系的玩家可操作
-            const activeFaction = room.getStateManager().getState().activeFaction;
-            const token = room.getCombatToken(p.tokenId);
-            if (token?.runtime?.faction && token.runtime.faction !== activeFaction) {
-                throw err("不是你的派系回合", ErrorCodes.NOT_YOUR_TURN);
-            }
-        }
-
-        const actionType = CLIENT_ACTION_MAP[p.action];
-        if (!actionType) {
-            throw err(`未知操作: ${p.action}`, ErrorCodes.UNKNOWN_ACTION);
-        }
+        const actionType = assertGameActionAllowed(p, ctx);
 
         // 统一委托给 Engine 层
-        const state = room.getStateManager().getState();
-        const result = applyAction(state, actionType, ctx.playerId, p);
+        const result = applyAction(ctx.room!.getStateManager().getState(), actionType, ctx.playerId, p);
 
         if (result.error) {
             throw err(result.error.message, result.error.code);
@@ -51,9 +62,9 @@ export const gameHandlers = {
             ctx.state.updateTokenRuntime(update.tokenId, update.updates as Record<string, unknown>);
         }
 
-        // 广播 + 写入 战斗日志
-        const token = room.getCombatToken(p.tokenId);
-        const tokenName = token?.runtime?.displayName ?? token?.metadata?.name ?? p.tokenId;
+        // 写入 战斗日志（Engine 已对目标进行更新，token 名称取当前状态）
+        const currentToken = ctx.room!.getCombatToken(p.tokenId);
+        const tokenName = currentToken?.runtime?.displayName ?? currentToken?.metadata?.name ?? p.tokenId;
 
         for (const event of result.events) {
             const logEntry: BattleLogEvent = createBattleLogEvent(event.type, {

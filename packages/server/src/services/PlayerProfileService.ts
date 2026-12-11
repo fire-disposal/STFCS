@@ -103,6 +103,7 @@ export class PlayerProfileService {
 				maxPlayers: Object.keys(snapshot.players).length,
 				playerCount: Object.keys(snapshot.players).length,
 				totalTurns: snapshot.turnCount,
+				winnerFaction: snapshot.battleResult?.winnerFaction ?? undefined,
 				gameDuration: Date.now() - snapshot.createdAt,
 			},
 			playerIds: Object.keys(snapshot.players),

@@ -9,10 +9,9 @@ import { roomHandlers } from "./handlers/room.js";
 import { customizeHandlers } from "./handlers/customize.js";
 import { gameHandlers } from "./handlers/game.js";
 import { factionHandlers, editFactionHandlers } from "./handlers/faction.js";
-import { playerInfoService, playerProfileService, presetService, assetService } from "./handlers/services.js";
+import { playerInfoService, playerProfileService, presetService, assetService, authService } from "./handlers/services.js";
 import { PlayerRole, ErrorCodes, createBattleLogEvent, BattleLogType } from "@vt/data";
 import type { WsPayload, PlayerInfo, PingPayload } from "@vt/data";
-import { generateShortId } from "../utils/shortId.js";
 import { overlayRelay } from "./overlay.js";
 
 export const rpc = createRpcRegistry();
@@ -30,23 +29,23 @@ rpc.namespace("edit:faction", editFactionHandlers);
 rpc.namespace("auth", {
   login: async (payload: unknown, ctx) => {
     const p = payload as WsPayload<"auth:login">;
-    let result = await playerInfoService.findByUsername(p.playerName);
-    let playerId: string;
+    const result = await authService.login(p.playerName, p.password);
 
-    if (result) {
-      playerId = result.file.info.playerId;
-      await playerInfoService.updateInfo(playerId, { lastLogin: Date.now() });
-    } else {
-      // 读取所有已存在的 ID，确保新生成的短数字 ID 不重复
-      const existingIds = await playerInfoService.getAllPlayerIds();
-      playerId = generateShortId(existingIds);
-      await playerInfoService.create(p.playerName, playerId);
-    }
-
-    ctx.socket.data.playerId = playerId;
-    ctx.socket.data.playerName = p.playerName;
-    await playerProfileService.createAccount(playerId, p.playerName);
-    return { playerId, playerName: p.playerName, isHost: false, role: PlayerRole.PLAYER };
+    ctx.socket.data.playerId = result.playerId;
+    ctx.socket.data.playerName = result.playerName;
+    return {
+      playerId: result.playerId,
+      playerName: result.playerName,
+      isHost: false,
+      role: PlayerRole.PLAYER,
+      created: result.created,
+      hasPassword: result.hasPassword,
+    };
+  },
+  password: async (payload: unknown, ctx) => {
+    ctx.requireAuth();
+    const p = payload as WsPayload<"auth:password">;
+    return await authService.changePassword(ctx.playerId, p.currentPassword, p.newPassword);
   },
   logout: async (_, ctx) => {
     if (ctx.roomId) {
@@ -120,7 +119,9 @@ rpc.namespace("save", {
         const currentState = ctx.state.getState();
         ctx.state.loadSnapshot({
           ...snapshot,
-          players: {},
+          players: Object.fromEntries(Object.entries(currentState.players).map(([id, player]) => [
+            id, { ...player, isReady: false, faction: (player.faction && snapshot.factions?.[player.faction]) ? player.faction : snapshot.initiativeOrder?.[0] },
+          ])),
           roomId: currentState.roomId,
           ownerId: currentState.ownerId,
           createdAt: currentState.createdAt,
@@ -244,6 +245,7 @@ export function setupSocketIO(io: any, roomManager: any): void {
           maxPlayers: room.maxPlayers,
           playerCount: Object.keys(gameState.players ?? {}).length,
           totalTurns: gameState.turnCount ?? 0,
+          winnerFaction: gameState.battleResult?.winnerFaction ?? undefined,
           gameDuration: Date.now() - room.createdAt,
         },
         playerIds: Object.keys(gameState.players ?? {}),

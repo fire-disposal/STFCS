@@ -61,6 +61,35 @@
     display: inline-flex;
 }
 
+.radix-field-error {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    color: #ff9aa7;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.radix-status-text {
+    line-height: 1.4;
+}
+
+.radix-password-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.radix-password-cell {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+
+.radix-password-cell .rt-TextFieldRoot {
+    width: 100%;
+}
+
 .radix-lobby-content {
     width: min(1320px, 100%);
     z-index: 1;
@@ -102,6 +131,14 @@
     .radix-auth-shell,
     .radix-lobby-shell {
         padding: 12px;
+    }
+
+    .radix-auth-side {
+        min-width: 0;
+    }
+
+    .radix-auth-form-wrap {
+        width: 100%;
     }
 }
 

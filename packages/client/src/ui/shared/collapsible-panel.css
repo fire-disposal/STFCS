@@ -77,7 +77,7 @@
 
 .collapsible-panel__header--vertical {
 	height: 36px;
-	padding: 0 8px 0 6px;
+	padding: 0 6px;
 	border-bottom: 1px solid rgba(74, 158, 255, 0.18);
 	border-left: none;
 	flex-shrink: 0;
@@ -95,20 +95,92 @@
 }
 
 .collapsible-panel__collapsed-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	flex: 1;
 	color: #6b8aaa;
 	font-weight: 500;
 	white-space: nowrap;
+}
+
+.collapsible-panel__collapsed-icon {
+	display: inline-flex;
+	color: #4a9eff;
+	flex-shrink: 0;
+}
+
+.collapsible-panel__collapsed-icon svg {
+	width: 14px;
+	height: 14px;
+}
+
+.collapsible-panel__collapsed-text {
+	color: #a0c4e8;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.collapsible-panel__collapsed-hint {
+	color: #6b8aaa;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+.collapsible-panel__extra {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	margin-left: auto;
+}
+
+.collapsible-panel__tab-pane {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+
+.collapsible-panel__tab-pane[hidden] {
+	display: none !important;
+}
+
+.collapsible-panel__tab-hint,
+.collapsible-panel__hint-dot {
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: #ffb84d;
+	box-shadow: 0 0 6px rgba(255, 184, 77, 0.6);
+	flex-shrink: 0;
+}
+
+.collapsible-panel__hint-dot {
+	width: 6px;
+	height: 6px;
 }
 
 .collapsible-panel__tabs {
 	flex: 1;
 	display: flex;
-	overflow: hidden;
 	gap: 2px;
-	padding: 0 4px;
+	padding: 0 2px;
 	min-width: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+}
+
+.collapsible-panel__tabs::-webkit-scrollbar {
+	display: none;
+}
+
+.collapsible-panel__tabs > * {
+	flex-shrink: 0;
 }
 
 .collapsible-panel__tabs--horizontal {
@@ -121,10 +193,9 @@
 }
 
 .collapsible-panel__tabs--vertical {
-	flex-direction: column;
+	flex-direction: row;
 	flex-wrap: nowrap;
-	overflow-y: auto;
-	overflow-x: hidden;
+	overflow-y: hidden;
 	max-height: 100%;
 }
 
@@ -148,10 +219,19 @@
 }
 
 .collapsible-panel__tabs--vertical .collapsible-panel__tab {
-	height: 28px;
-	padding: 0 10px;
+	height: 26px;
+	padding: 0 8px;
 	margin-top: 2px;
 	border-radius: 4px;
+}
+
+.collapsible-panel__tab--icon-only {
+	padding: 0 6px;
+}
+
+.collapsible-panel__tabs--vertical .collapsible-panel__tab--icon-only {
+	padding: 0 6px;
+	height: 24px;
 }
 
 .collapsible-panel__tab:hover {

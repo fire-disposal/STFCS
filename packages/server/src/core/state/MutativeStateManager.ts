@@ -29,6 +29,7 @@ import type {
 } from "@vt/data"
 import { GamePhase, MAX_LOG_ENTRIES } from "@vt/data"
 import type { TurnAdvanceResult } from "../engine/flow/TurnFlowController.js"
+import { normalizeCombatToken } from "./tokenFactory.js"
 
 export interface MutateResult {
 	patches: Patch[]
@@ -323,65 +324,8 @@ export class MutativeStateManager {
 	 */
 	setToken(tokenId: string, token: CombatToken, logContext?: EditLogContext): void {
 		const mutator = (draft: Draft<GameRoomState>) => {
-			const spec = token.spec;
-			const existingRuntime = token.runtime ?? {} as TokenRuntime;
-			const runtime: TokenRuntime = { ...existingRuntime };
-
-			// 资源初始化：满血、满护甲、清空辐能
-			if (runtime.hull === undefined || runtime.hull === null) {
-				runtime.hull = Math.round(spec?.maxHitPoints ?? 100);
-			}
-			if (!runtime.armor || runtime.armor.length !== 6) {
-				const armorMax = Math.round(spec?.armorMaxPerQuadrant ?? 0);
-				runtime.armor = [armorMax, armorMax, armorMax, armorMax, armorMax, armorMax] as [number, number, number, number, number, number];
-			}
-			if (runtime.fluxSoft === undefined) runtime.fluxSoft = 0;
-			if (runtime.fluxHard === undefined) runtime.fluxHard = 0;
-
-			// 状态初始化
-			if (runtime.overloaded === undefined) runtime.overloaded = false;
-			if (runtime.destroyed === undefined) runtime.destroyed = false;
-			if (runtime.hasFired === undefined) runtime.hasFired = false;
-			if (runtime.venting === undefined) runtime.venting = false;
-
-			// 移动状态初始化
-			if (!runtime.movement) {
-				runtime.movement = {
-					currentPhase: "A",
-					hasMoved: false,
-					phaseAUsed: 0,
-					turnAngleUsed: 0,
-					phaseCUsed: 0,
-					phaseALock: null,
-					phaseCLock: null,
-				};
-			}
-
-			// 护盾初始化：有 shield spec 但无 runtime.shield 时自动创建
-			if (spec?.shield && !runtime.shield) {
-				runtime.shield = {
-					active: false,
-					direction: 0,
-				};
-			}
-
-			// 武器初始化：有 mounts 但无 runtime.weapons 时自动创建
-			if (!runtime.weapons && spec?.mounts) {
-				runtime.weapons = spec.mounts
-					.filter((m: { weapon?: unknown }) => m.weapon)
-					.map((m: { id: string }) => ({
-						mountId: m.id,
-						state: "READY" as const,
-					}));
-			}
-
-			// 动作序列初始化
-			if (runtime.actionSequence === undefined) runtime.actionSequence = 0;
-
-			draft.tokens[tokenId] = {
-				...token,
-				runtime,
-			};
+			// 统一由工厂补全 hull/armor/flux/shield/weapons/movement，不污染输入 token 对象
+			draft.tokens[tokenId] = normalizeCombatToken(token);
 		};
 
 		if (logContext) {

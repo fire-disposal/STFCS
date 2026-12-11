@@ -13,7 +13,7 @@
 
 import type { CombatToken, WeaponRuntime, MountSpec } from "@vt/data";
 import { updateWeaponStateAtTurnEnd } from "./weapon.js";
-import { getFluxDissipation } from "../modules/flux.js";
+import { canVent, getFluxDissipation } from "../modules/flux.js";
 import { calculateShieldUpkeep } from "../modules/shield.js";
 import type { EngineContext, EngineResult } from "../context.js";
 import { createEngineEvent } from "../context.js";
@@ -178,33 +178,28 @@ export function processTokenTurnEnd(token: CombatToken): TurnEndResult {
 	return result;
 }
 
-export function validateEndTurn(
-	token: CombatToken,
-	_playerId: string
-): { valid: boolean; error?: string } {
-	const runtime = token.runtime;
-
-	if (!runtime) {
-		return { valid: false, error: "No runtime state" };
-	}
-
-	if (runtime.destroyed) {
-		return { valid: true };
-	}
-
-	return { valid: true };
-}
-
+/**
+ * 结束本舰本回合行动：标记完成移动、清除主动排散。
+ * hasFired 只由开火（applyCombat / applyDeviation）设置，不能在这里伪造。
+ */
 export function applyEndTurn(context: EngineContext): EngineResult {
 	const payload = context.payload as Record<string, unknown>;
 	const tokenId = payload["tokenId"] as string;
-	if (!context.state.tokens[tokenId]) return { runtimeUpdates: [], events: [] };
+	const ship = context.state.tokens[tokenId];
+	if (!ship) return { runtimeUpdates: [], events: [], error: { code: "TOKEN_NOT_FOUND", message: "舰船不存在" } };
+
+	if (ship.runtime?.destroyed) {
+		return { runtimeUpdates: [], events: [], error: { code: "TOKEN_DESTROYED", message: "舰船已摧毁，无法行动" } };
+	}
+
+	const movement = ship.runtime?.movement;
+	const updates: Record<string, unknown> = {
+		venting: false,
+		...(movement && !movement.hasMoved ? { movement: { ...movement, currentPhase: "DONE", hasMoved: true } } : {}),
+	};
 
 	return {
-		runtimeUpdates: [{
-			tokenId,
-			updates: { hasFired: true } as Record<string, unknown>,
-		}],
+		runtimeUpdates: [{ tokenId, updates }],
 		events: [createEngineEvent("end_turn", tokenId)],
 	};
 }
@@ -213,11 +208,12 @@ export function applyVent(context: EngineContext): EngineResult {
 	const payload = context.payload as Record<string, unknown>;
 	const tokenId = payload["tokenId"] as string;
 	const ship = context.state.tokens[tokenId];
-	if (!ship) return { runtimeUpdates: [], events: [] };
+	if (!ship) return { runtimeUpdates: [], events: [], error: { code: "TOKEN_NOT_FOUND", message: "舰船不存在" } };
 
 	const runtime = ship.runtime;
-	if (!runtime || runtime.destroyed || runtime.venting || runtime.hasFired) {
-		return { runtimeUpdates: [], events: [] };
+	const ventCheck = canVent(ship);
+	if (!ventCheck.canVent) {
+		return { runtimeUpdates: [], events: [], error: { code: "VENT_INVALID", message: ventCheck.reason ?? "无法排散" } };
 	}
 
 	const fluxCleared = Math.round((runtime.fluxSoft ?? 0) + (runtime.fluxHard ?? 0));

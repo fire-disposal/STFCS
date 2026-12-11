@@ -99,8 +99,12 @@ const App: React.FC = () => {
 
 			const restoredName = userService.restoreUsername();
 			if (!restoredName) return;
-			void manager.authenticate(restoredName).then(async (result) => {
-				if (disposed || !result.success) return;
+			void manager.authenticate({ playerName: restoredName }).then(async (result) => {
+				if (disposed) return;
+				if (!result.success) {
+					if (result.error && result.error.includes("密码")) notify.info("该账号已设置密码，请重新登录");
+					return;
+				}
 				setPlayerId(manager.getPlayerId());
 				setUserName(result.playerName || restoredName);
 				setUserProfile(result.profile ?? { nickname: restoredName, avatar: null });
@@ -141,18 +145,22 @@ const App: React.FC = () => {
 		};
 	}, [enterPendingRoom, setConnectedState, setConnectionError]);
 
-	const handleAuthenticated = useCallback(async (username: string) => {
+	const handleAuthenticated = useCallback(async (username: string, password?: string) => {
 		const manager = networkManagerRef.current;
 		if (!manager) return;
-		const result = await manager.authenticate(username);
+		const result = await manager.authenticate({ playerName: username, password });
 		if (!result.success) {
-			notify.error(result.error || "认证失败");
-			return;
+			const message = result.error || "认证失败";
+			notify.error(message);
+			throw new Error(message);
 		}
 		setUserName(username);
 		setPlayerId(manager.getPlayerId());
 		setUserProfile(result.profile ?? { nickname: username, avatar: null });
 		userService.setUsername(username);
+		if (result.created) {
+			notify.success(result.hasPassword ? "已创建账号并设置密码" : "已创建账号；可在玩家档案里设置密码");
+		}
 		const joined = await enterPendingRoom(manager);
 		setAppState(joined ? "game" : "lobby");
 		setRefreshKey(Date.now());

@@ -8,6 +8,7 @@ import type { RpcContext } from "../RpcServer.js";
 import { playerInfoService } from "./services.js";
 import { factionService } from "./services.js";
 import { overlayRelay } from "../overlay.js";
+import { replaceInitiativeOrder } from "../../../core/engine/flow/TurnFlowController.js";
 
 export const roomHandlers = {
     create: async (payload: unknown, ctx: RpcContext) => {
@@ -211,6 +212,7 @@ export const roomHandlers = {
         if (!room) throw err("房间不存在", ErrorCodes.ROOM_NOT_FOUND);
         switch (p.action) {
             case "ready":
+                if (ctx.state.getState().battleResult) throw err("推演已结束", ErrorCodes.INVALID_PHASE);
                 room.togglePlayerReady(ctx.playerId);
                 return;
 		case "kick":
@@ -229,6 +231,7 @@ export const roomHandlers = {
                 return;
             case "set_factions":
                 ctx.requireHost();
+                if (ctx.state.getState().battleResult) throw err("推演已结束", ErrorCodes.INVALID_PHASE);
                 if (!p.factions || !p.initiativeOrder) throw err("需要 factions 和 initiativeOrder", ErrorCodes.KEY_REQUIRED);
                 const factionIds = p.factions;
                 ctx.state.mutateAndBroadcast((draft: any) => {
@@ -247,8 +250,7 @@ export const roomHandlers = {
                         seen.add(id);
                         return true;
                     });
-                    draft.initiativeOrder = cleanedOrder.length > 0 ? cleanedOrder : Object.keys(newMap);
-                    draft.initiativeIndex = 0;
+                    replaceInitiativeOrder(draft, cleanedOrder.length > 0 ? cleanedOrder : Object.keys(newMap));
                 });
                 return;
         }

@@ -1,0 +1,403 @@
+/**
+ * FactionWorkspace 样式：两列（列表 / 创建与预览），窄屏单列，各列独立滚动。
+ */
+
+.faction-ws {
+	display: grid;
+	grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+	gap: 12px;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.faction-ws__pane {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	min-width: 0;
+	border: 1px solid rgba(74, 158, 255, 0.2);
+	border-radius: 10px;
+	background: linear-gradient(170deg, rgba(9, 24, 44, 0.9), rgba(7, 14, 27, 0.95));
+	overflow: hidden;
+}
+
+.faction-ws__pane-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+	padding: 10px 12px;
+	border-bottom: 1px solid rgba(74, 158, 255, 0.14);
+}
+
+.faction-ws__pane-titles {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.faction-ws__scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(74, 158, 255, 0.35) transparent;
+}
+
+.faction-ws__scroll::-webkit-scrollbar {
+	width: 8px;
+}
+
+.faction-ws__scroll::-webkit-scrollbar-thumb {
+	background: rgba(74, 158, 255, 0.3);
+	border-radius: 4px;
+}
+
+/* ===== 列表 ===== */
+.faction-ws__list {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 8px;
+}
+
+.faction-ws__row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	padding: 7px 10px;
+	border-radius: 8px;
+	border: 1px solid rgba(74, 158, 255, 0.1);
+	background: rgba(20, 30, 45, 0.45);
+}
+
+.faction-ws__row:hover {
+	border-color: rgba(74, 158, 255, 0.28);
+}
+
+.faction-ws__swatch {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 6px;
+	flex-shrink: 0;
+	overflow: hidden;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.faction-ws__swatch-img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.faction-ws__swatch-char {
+	font-size: 12px;
+	font-weight: 700;
+	color: rgba(255, 255, 255, 0.9);
+}
+
+.faction-ws__row-main {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1 1 120px;
+}
+
+.faction-ws__row-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.faction-ws__row-meta {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.faction-ws__confirm {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1 1 100%;
+	justify-content: flex-end;
+	padding-top: 6px;
+	border-top: 1px dashed rgba(231, 76, 60, 0.4);
+}
+
+.faction-ws__confirm-text {
+	color: var(--color-danger, #e74c3c);
+}
+
+.faction-ws__list-loading {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 32px 12px;
+}
+
+.faction-ws__empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 40px 16px;
+	text-align: center;
+}
+
+.faction-ws__empty--error {
+	color: var(--color-danger, #e74c3c);
+}
+
+/* ===== 创建与预览 ===== */
+.faction-ws__create-scroll {
+	padding: 12px;
+}
+
+.faction-ws__create {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-width: 920px;
+}
+
+.faction-ws__card {
+	background: rgba(20, 30, 45, 0.5) !important;
+	border: 1px solid rgba(74, 158, 255, 0.14);
+}
+
+.faction-ws__create-body {
+	display: grid;
+	grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+	gap: 20px;
+	align-items: start;
+}
+
+.faction-ws__preview-col {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.faction-ws__preview-card {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px;
+	border: 1px solid;
+	border-radius: 10px;
+	background: rgba(8, 16, 30, 0.85);
+}
+
+.faction-ws__preview-flag {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 1 / 1;
+	min-height: 160px;
+	max-height: 220px;
+	border-radius: 8px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	outline: none;
+}
+
+.faction-ws__preview-flag--picking {
+	cursor: crosshair;
+	box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.7), 0 0 16px rgba(74, 158, 255, 0.35);
+}
+
+.faction-ws__preview-flag--picking:focus-visible {
+	box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(74, 158, 255, 0.8);
+}
+
+.faction-ws__preview-img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+	user-select: none;
+}
+
+.faction-ws__preview-char {
+	font-size: 48px;
+	font-weight: 800;
+	color: rgba(255, 255, 255, 0.92);
+	text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+.faction-ws__crosshair {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 14px;
+	height: 14px;
+	margin: -7px 0 0 -7px;
+	border-radius: 50%;
+	border: 2px solid #fff;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 8px rgba(0, 0, 0, 0.6);
+	pointer-events: none;
+}
+
+.faction-ws__preview-meta {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.faction-ws__preview-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	flex: 1 1 auto;
+}
+
+.faction-ws__preview-color {
+	width: 12px;
+	height: 12px;
+	border-radius: 3px;
+	flex-shrink: 0;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.faction-ws__flag-actions,
+.faction-ws__pick {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.faction-ws__form-col {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.faction-ws__label {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	font-size: 12px;
+	color: var(--color-neutral-300, #a0a8b8);
+	margin-top: 4px;
+}
+
+.faction-ws__req {
+	font-size: 10px;
+	color: var(--color-neutral-500, #606878);
+}
+
+.faction-ws__color-input {
+	width: 40px;
+	height: 32px;
+	padding: 2px;
+	border: 1px solid rgba(74, 158, 255, 0.3);
+	border-radius: 6px;
+	background: transparent;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.faction-ws__hex {
+	width: 110px;
+	font-family: 'Fira Code', monospace;
+}
+
+.faction-ws__submit {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	flex-wrap: wrap;
+	margin-top: 10px;
+}
+
+.faction-ws__submit-reason {
+	min-width: 0;
+}
+
+.faction-ws__alert {
+	padding: 6px 10px;
+	border-radius: 6px;
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+.faction-ws__alert--error {
+	color: #ffb4ad;
+	background: rgba(231, 76, 60, 0.12);
+	border: 1px solid rgba(231, 76, 60, 0.4);
+}
+
+.faction-ws__tips ul {
+	margin: 6px 0 0;
+	padding-left: 18px;
+	font-size: 12px;
+	line-height: 1.7;
+	color: var(--color-neutral-300, #a0a8b8);
+}
+
+.faction-ws__spin {
+	animation: faction-ws-spin 0.9s linear infinite;
+}
+
+@keyframes faction-ws-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.faction-ws__spin {
+		animation: none;
+	}
+}
+
+@media (max-width: 999px) {
+	.faction-ws {
+		grid-template-columns: minmax(0, 1fr);
+		overflow: hidden;
+	}
+
+	.faction-ws__pane--list {
+		max-height: 40vh;
+	}
+}
+
+@media (max-width: 760px) {
+	.faction-ws {
+		grid-template-columns: minmax(0, 1fr);
+		overflow-y: auto;
+	}
+
+	.faction-ws__pane {
+		overflow: visible;
+	}
+
+	.faction-ws__pane--list {
+		max-height: none;
+	}
+
+	.faction-ws__scroll {
+		overflow: visible;
+	}
+
+	.faction-ws__create-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

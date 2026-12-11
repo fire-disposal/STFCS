@@ -25,6 +25,46 @@
 	flex-shrink: 0;
 }
 
+.turn-bar__current {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	padding: 3px 8px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--fc) 10%, transparent);
+	border: 1px solid color-mix(in srgb, var(--fc) 45%, transparent);
+	font-size: 12px;
+	font-weight: 600;
+	color: #cfe8ff;
+}
+
+.turn-bar__current-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--fc);
+	flex-shrink: 0;
+}
+
+.turn-bar__current-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.turn-bar--compact {
+	gap: 8px;
+	padding: 0 8px;
+	height: 40px;
+	flex-shrink: 0;
+}
+
+.turn-bar--compact .turn-bar__avatar {
+	width: 22px;
+	height: 22px;
+}
+
 .turn-bar__settlement {
 	padding: 3px 10px;
 	border-radius: 4px;

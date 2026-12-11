@@ -17,7 +17,7 @@ import {
     useGamePlayerId,
     useGameState,
 } from "@/state/stores/gameStore";
-import { GamePhase } from "@vt/data";
+import { GamePhase, eliminationWinner } from "@vt/data";
 import { notify } from "@/ui/shared/Notification";
 
 export const DMControlSidebarPanel: React.FC = () => {
@@ -48,6 +48,8 @@ export const DMControlSidebarPanel: React.FC = () => {
     }, [allReady]);
 
     if (!isHost) return null;
+    if (gameState?.battleResult) return <Text size="2">推演已结束。可在顶栏保存战局，或载入结案前的存档。</Text>;
+    const candidate = gameState ? eliminationWinner(gameState.tokens) : undefined;
 
     const handleAdvanceTurn = async () => {
         await send("edit:room", { action: "force_end_turn" });
@@ -142,12 +144,22 @@ export const DMControlSidebarPanel: React.FC = () => {
             <Button size="2" variant="solid"
                 color={isLastFaction ? "red" : "blue"}
                 onClick={handleAdvanceTurn}
+                disabled={!initiativeOrder.length}
                 style={{ width: "100%", fontWeight: 600 }}>
-                {isLastFaction ? (<><FastForward size={14} /> 结算回合</>)
-                : (<><FastForward size={14} /> 下一派系</>)}
+                <FastForward size={14} />
+                {isActionPhase ? (isLastFaction ? "结算回合" : "下一派系") : `开始第 ${turnCount + 1} 回合`}
             </Button>
 
             <Separator size="4" />
+
+            <Card style={{ padding: "6px 8px" }}>
+                <Text as="p" size="1" color="gray">歼灭目标：至少两方参战，消灭其他派系的全部舰船。</Text>
+                {candidate !== undefined && (
+                    <Button mt="2" size="2" onClick={() => send("edit:room", { action: "finish_battle" })}>
+                        {candidate === null ? "确认全灭平局" : `确认${factions[candidate]?.name ?? candidate}获胜`}
+                    </Button>
+                )}
+            </Card>
 
             <Card style={{ padding: "6px 8px" }}>
                 <Text size="1" color="gray" mb="2">阶段切换</Text>
