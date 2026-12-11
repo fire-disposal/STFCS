@@ -1,0 +1,14 @@
+stfcs.205716.xyz {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3001 {
+		header_up X-Forwarded-Host {host}
+	}
+	log {
+		output file /var/log/caddy/stfcs-access.log {
+			roll_size 5MiB
+			roll_keep 2
+			roll_keep_for 168h
+		}
+		format json
+	}
+}

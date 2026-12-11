@@ -76,6 +76,8 @@ client 的 vite 只把 `/api` 代理到 3001，WebSocket 直连 server 地址；
 
 gouyun 在域名根路径提供前端、`/api/assets/` 和 `/socket.io/`。Caddy 终止 TLS，将请求原样转给 `127.0.0.1:3001`，同一入口支持 HTTP 长轮询和 WebSocket 升级。`/health` 是服务端健康端点。
 
+Caddy 主配置通过 `import /etc/caddy/stfcs.caddy` 引用[站点配置](deploy/stfcs.caddy)。
+
 生产机使用 Docker Compose。管理员安装以下文件，`storage` 由容器用户 UID 1000 写入：
 
 ```bash

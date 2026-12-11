@@ -132,7 +132,10 @@ jobs:
           set -euo pipefail
           docker run -d --name stfcs-smoke -p 127.0.0.1:3101:3001 "$IMAGE"
           trap 'docker rm -f stfcs-smoke >/dev/null' EXIT
-          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3101/health
+          if ! curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 2 -fsS http://127.0.0.1:3101/health; then
+            docker logs stfcs-smoke
+            exit 1
+          fi
           node .github/scripts/check-deployment.mjs http://127.0.0.1:3101
 
       - name: Activate release on gouyun
