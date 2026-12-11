@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+
+# Installed root-owned; OpenSSH forces this command for the Actions key.
+digest=${SSH_ORIGINAL_COMMAND:-}
+[[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Expected an image digest' >&2; exit 2; }
+cd /srv/stfcs
+exec 9>.deploy.lock
+flock -x 9
+image="ghcr.io/fire-disposal/stfcs-app@$digest"
+APP_IMAGE="$image" docker compose pull app
+if ! APP_IMAGE="$image" docker compose up -d --wait --wait-timeout 100 app; then
+    if [[ -f .env ]]; then docker compose up -d --wait --wait-timeout 100 app; fi
+    exit 1
+fi
+printf 'APP_IMAGE=%s\n' "$image" > .env.next
+mv -f .env.next .env

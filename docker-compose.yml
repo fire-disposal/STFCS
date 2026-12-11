@@ -1,21 +1,23 @@
 # =============================================
 # STFCS Docker Compose
 # Production Deployment Configuration
-# 公网暴露：http://<public-ip>/stfcs/
+# https://stfcs.205716.xyz/ -> Caddy -> 127.0.0.1:3001
 # =============================================
 
 services:
   app:
-    image: ${APP_IMAGE:-stfcs-app}:${IMAGE_TAG:-local}
+    image: ${APP_IMAGE:-stfcs-app:local}
     container_name: stfcs-app
     restart: unless-stopped
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     ports:
-      - "80:3001"  # Host 80 -> App 3001
+      - "127.0.0.1:3001:3001"
     environment:
       - NODE_ENV=production
       - PORT=3001
-      - BASE_PATH=/stfcs
-      - CORS_ORIGINS=*
+      - CORS_ORIGINS=https://stfcs.205716.xyz
       - LOG_LEVEL=info
     networks:
       - stfcs-network
@@ -23,7 +25,7 @@ services:
       # 必须是 packages/server/storage：服务端以 process.cwd() 为根解析 storage
       - /srv/stfcs/storage:/app/packages/server/storage
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/health', (r) => r.statusCode === 200 ? process.exit(0) : process.exit(1))"]
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3001/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"]
       interval: 30s
       timeout: 3s
       retries: 3

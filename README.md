@@ -2,7 +2,7 @@
 
 《远行星号》风格的俯视舰船对战推演，房主兼主持人，几个人连一台权威服务器；原型阶段，能打完一局，外围还糙。
 
-**状态**：原型（能本地开局、能多人连，无正式发布）；**入口**：`pnpm dev` → client `:5173`、server `:3001`；**仓库**：[fire-disposal/STFCS](https://github.com/fire-disposal/STFCS)
+**状态**：多人联机原型；**入口**：[在线推演](https://stfcs.205716.xyz/)；**仓库**：[fire-disposal/STFCS](https://github.com/fire-disposal/STFCS)
 
 ## 本质
 
@@ -45,7 +45,7 @@
 - 部署
   - Docker Compose
   - GHCR
-  - Nginx
+  - Caddy
 
 ## 功能
 
@@ -58,7 +58,7 @@
 - 房间：内存 Map 管房（上限 100，空房 30 秒清、闲置 300 秒删），每房最多 8 人，房主断线自动转移；房间删除时若已有布局，快照写进房主存档
 - 主持面：DM 侧栏改阶段/回合/派系、强制推进、直接编辑任意 token；overlay 支持画笔、便签、ping、视口同步
 - 界面：Auth / Lobby / Game 三页，中文文案硬编码（`locales/` 的 en-US 资源未接入）；玩家档案落在 `storage/players/*.json`
-- 交互：邀请链接 `/stfcs/join/<roomId>` 登录后自动进房；顶栏玩家名单支持房主移人；`?` 打开快捷键表；断线顶部横幅提示并可重载
+- 交互：邀请链接 `/join/<roomId>` 登录后自动进房；顶栏玩家名单支持房主移人；`?` 打开快捷键表；断线顶部横幅提示并可重载
 - 未完成：战报只覆盖 `game:action`，加入/退出仍是 notify（`todo.md` 就一行：把职责逐步迁到 battlelog）；测试只有 3 个文件、12 个用例，移动、护盾、装甲、目标选择、回合推进都没测
 
 ## 启动流程
@@ -68,32 +68,26 @@ pnpm install
 pnpm dev            # 先构建 @vt/data，再起 server(:3001) + client(:5173)
 pnpm build
 pnpm typecheck && pnpm lint && pnpm test
-docker compose up -d   # 生产形态，宿主 http://localhost/stfcs/
 ```
 
 client 的 vite 只把 `/api` 代理到 3001，WebSocket 直连 server 地址；`pnpm --filter @vt/server dev` 可只起服务端。
 
 ## 部署
 
-单容器自带前端静态文件与 Socket.IO。默认挂在根路径，需要前缀时前端与服务端用同一个前缀编译与启动。
+gouyun 在域名根路径提供前端、`/api/assets/` 和 `/socket.io/`。Caddy 终止 TLS，将请求原样转给 `127.0.0.1:3001`，同一入口支持 HTTP 长轮询和 WebSocket 升级。`/health` 是服务端健康端点。
+
+生产机使用 Docker Compose。管理员安装以下文件，`storage` 由容器用户 UID 1000 写入：
 
 ```bash
-docker build -f Dockerfile.unified --build-arg VITE_BASE_PATH=/stfcs/ -t stfcs-app:local .
-BASE_PATH=/stfcs docker compose up -d   # compose 固定 80:3001 与 /srv/stfcs/storage
+install -d /srv/stfcs
+install -d -o 1000 -g 1000 -m 0750 /srv/stfcs/storage
+install -m 0644 docker-compose.yml /srv/stfcs/docker-compose.yml
+install -m 0755 deploy/activate-image /usr/local/sbin/stfcs-activate
 ```
 
-- `VITE_BASE_PATH` 是编译期前缀：静态资源、路由 basename、图片接口、邀请链接都按它生成。
-- `BASE_PATH` 是运行期前缀：静态文件、`/api/assets/*`、Socket.IO 路径 `${BASE_PATH}/socket.io/` 都挂在其下，路径外返回 404。
-- 数据目录是容器内 `/app/packages/server/storage`，挂宿主机 `/srv/stfcs/storage`。旧的 `/app/storage` 挂载点无效，服务端按 `process.cwd()` 解析 `storage/`。
-- `GET /health` 始终留在根路径，供容器健康检查使用。
+push 到 `main` 构建并发布镜像。上线时在 Actions 手动运行 `CI/CD Pipeline`，选择 `main` 并勾选 `deploy`，或执行 `gh workflow run ci-cd.yml --ref main -f deploy=true`。发布会重启容器，中断当前对局。
 
-### CI 部署
-
-push 到 `main` 只跑 lint、单测、构建并推送 `ghcr.io/fire-disposal/stfcs-app:<sha>`；部署必须手动触发：Actions 里选 `CI/CD Pipeline`，`deploy=true`，同一次运行会重新构建再直连生产机部署。
-
-部署步骤：按 `VITE_BASE_PATH=/stfcs/` 构建、在 runner 上跑一遍镜像确认 `/health` 与 `/stfcs/` 的静态资源前缀、把镜像从 runner 流式导入生产机（境内直拉 ghcr 只有约 100KB/s）、`docker compose up -d`、校验运行中的镜像并检查 `/health` 与 `/stfcs/`。
-
-secrets 是 `SERVER_HOST`（生产机公网 IP）、`SERVER_USER`、`SSH_PRIVATE_KEY`；缺任一项作业在第一步失败并提示更新 secrets，连不通也不重试。镜像导入在 `compose up` 之前完成，传输失败时旧容器继续提供服务。
+仓库 secrets：`SERVER_HOST`、`SERVER_USER`、`SSH_PRIVATE_KEY`、`SSH_KNOWN_HOSTS`。部署公钥在生产机 `authorized_keys` 中必须带 `restrict,command="/usr/local/sbin/stfcs-activate"`。入口只接受 STFCS 公共镜像的 SHA-256 摘要，不开放 shell 或文件上传。Compose 配置变更由管理员同步。工作流在 runner 验证镜像，上线后从公网检查静态资源、长轮询和 WebSocket 连接。
 
 ## 边界与已知问题
 
